@@ -25,10 +25,18 @@ const emit = defineEmits(["close", "submit", "site-change"]);
 
 const { t } = useLangStore();
 
-const DEVICE_TYPES = [
-  "meter", "AIR_CONDITIONER", "REFRIGERATOR", "WATER_HEATER", "TV",
+// "meter" ya no se ofrece: los medidores se vinculan en Monitoreo y no son
+// equipos. Al ser el primero y el valor por defecto, cada equipo creado sin
+// tocar el tipo quedaba como medidor y la app movil lo ocultaba como registro
+// heredado. Un equipo antiguo con ese tipo lo conserva al editarlo.
+const TIPOS_NUEVOS = [
+  "AIR_CONDITIONER", "REFRIGERATOR", "WATER_HEATER", "TV",
   "WASHING_MACHINE", "MICROWAVE", "THERMOSTAT", "SENSOR", "smart_plug", "Mobile",
 ];
+const tipoActual = props.device?.deviceType;
+const DEVICE_TYPES = tipoActual && !TIPOS_NUEVOS.includes(tipoActual)
+  ? [...TIPOS_NUEVOS, tipoActual]
+  : TIPOS_NUEVOS;
 const PROTOCOLS = ["WIFI", "BLUETOOTH"];
 
 const isEdit = Boolean(props.device);
@@ -40,7 +48,7 @@ const initExtras = props.device
 
 const form = ref({
   deviceName: props.device?.deviceName ?? "",
-  deviceType: props.device?.deviceType ?? "meter",
+  deviceType: props.device?.deviceType ?? "REFRIGERATOR",
   brand: props.device?.brand ?? "",
   model: props.device?.model ?? "",
   connectionProtocol: props.device?.connectionProtocol ?? "WIFI",
