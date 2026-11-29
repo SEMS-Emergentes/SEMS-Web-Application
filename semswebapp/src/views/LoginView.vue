@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { LoaderCircle } from "lucide-vue-next";
 import AuthShell from "@/components/AuthShell.vue";
@@ -9,8 +9,14 @@ import UiField from "@/components/ui/UiField.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 import { DEMO_MODE } from "@/lib/api";
+import { leerEleccion, recordarEleccion, tomarEleccion, destinoTrasEntrar } from "@/lib/landingChoice";
+import { LANDING_URL } from "@/lib/links";
 
+const route = useRoute();
 const router = useRouter();
+// Quien ya tiene cuenta y llega desde un plan de la Landing Page tambien debe
+// terminar en ese plan, no solo quien se registra.
+recordarEleccion(leerEleccion(route.query));
 const authStore = useAuthStore();
 const { loading } = storeToRefs(authStore);
 const { t } = useLangStore();
@@ -24,7 +30,7 @@ async function onSubmit() {
   error.value = "";
   try {
     await authStore.login(email.value, password.value);
-    router.push("/");
+    router.push(destinoTrasEntrar(tomarEleccion()));
   } catch {
     error.value = t(
       "No se pudo iniciar sesión. Verifica tus credenciales.",
@@ -37,7 +43,7 @@ async function onGoogle(idToken) {
   error.value = "";
   try {
     await authStore.loginWithGoogle(idToken);
-    router.push("/");
+    router.push(destinoTrasEntrar(tomarEleccion()));
   } catch {
     error.value = t("No se pudo iniciar sesión con Google.", "Could not sign in with Google.");
   }
@@ -114,11 +120,17 @@ async function onGoogle(idToken) {
     <p class="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
       {{ t("¿No tienes cuenta?", "Don't have an account?") }}
       <RouterLink
-        to="/register"
+        :to="{ path: '/register', query: route.query }"
         class="font-semibold text-blue-600 hover:underline dark:text-blue-400"
       >
         {{ t("Regístrate gratis", "Sign up free") }}
       </RouterLink>
+    </p>
+    <p class="mt-3 text-center text-xs">
+      <a
+        :href="LANDING_URL"
+        class="text-slate-400 hover:text-blue-600 hover:underline"
+      >{{ t("Conoce SEMS", "Learn about SEMS") }}</a>
     </p>
 
     <p

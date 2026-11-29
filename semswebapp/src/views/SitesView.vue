@@ -157,12 +157,28 @@ const guardarPerfil = useMutation({
 
 const modalAbierto = ref(false);
 
+const errorLocal = ref("");
 const crearLocal = useMutation({
   mutationFn: (datos) => createSite(orgId.value, datos),
+  onMutate: () => {
+    errorLocal.value = "";
+  },
   onSuccess: (nuevo) => {
     qc.invalidateQueries({ queryKey: ["sites"] });
     modalAbierto.value = false;
     seleccionadoId.value = nuevo.siteId;
+  },
+  onError: (e) => {
+    // El backend responde "the Starter plan includes 1 site(s)...": se dice con
+    // los mismos nombres de plan que la pagina de Suscripcion (H-03).
+    const texto = e?.response?.data?.message ?? "";
+    const cupo = texto.match(/the (\w+) plan includes (\d+) site/);
+    errorLocal.value = e?.response?.status === 409 && cupo
+      ? t(
+        `Tu plan ${cupo[1]} incluye ${cupo[2]} local(es) y ya los usas. Para abrir otro, pasa a Business (5 locales) o Enterprise (ilimitados).`,
+        `Your ${cupo[1]} plan includes ${cupo[2]} site(s) and they're all in use. To open another, move to Business (5 sites) or Enterprise (unlimited).`
+      )
+      : t("No se pudo crear el local.", "Couldn't create the site.");
   },
 });
 
@@ -719,7 +735,8 @@ watch(seleccionadoId, cancelarEdicionZona);
     <SiteModal
       v-if="modalAbierto"
       :loading="crearLocal.isPending.value"
-      @close="modalAbierto = false"
+      :error="errorLocal"
+      @close="modalAbierto = false; errorLocal = ''"
       @save="crearLocal.mutate($event)"
     />
   </div>

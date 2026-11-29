@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from "vue";
-import { ArrowUpRight } from "lucide-vue-next";
+import { ArrowUpRight, Info } from "lucide-vue-next";
 import UiCard from "./ui/UiCard.vue";
 
 // Indicador del panel: icono, etiqueta, valor grande y una linea de contexto.
@@ -10,6 +10,8 @@ const props = defineProps({
   value: { type: String, required: true },
   hint: { type: String, default: "" },
   tone: { type: String, default: "blue" }, // green | blue | amber | slate
+  // Explicacion del indicador para quien no sabe de donde sale el numero.
+  help: { type: String, default: "" },
 });
 
 const TONES = {
@@ -31,7 +33,24 @@ const toneClass = computed(() => TONES[props.tone] ?? TONES.blue);
           class="h-5 w-5"
         />
       </span>
-      <ArrowUpRight class="h-4 w-4 text-slate-300 dark:text-navy-700" />
+      <span
+        v-if="help"
+        class="group relative"
+        tabindex="0"
+        :aria-label="help"
+      >
+        <Info class="h-4 w-4 cursor-help text-slate-400" />
+        <span
+          role="tooltip"
+          class="pointer-events-none absolute right-0 top-6 z-20 hidden w-60 rounded-lg bg-slate-900 p-2.5 text-xs leading-snug text-white shadow-lg group-hover:block group-focus:block"
+        >
+          {{ help }}
+        </span>
+      </span>
+      <ArrowUpRight
+        v-else
+        class="h-4 w-4 text-slate-300 dark:text-navy-700"
+      />
     </div>
     <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">
       {{ label }}

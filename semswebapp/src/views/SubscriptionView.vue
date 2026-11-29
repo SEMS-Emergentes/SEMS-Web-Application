@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, nextTick } from "vue";
+import { useRoute } from "vue-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
 import { Check, Star, LoaderCircle, Download } from "lucide-vue-next";
@@ -21,10 +22,28 @@ import { soles } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 import { planFeatureLabel } from "@/lib/planFeatures";
+import { tierFromName, TIER_LABEL } from "@/lib/plan";
 
 const qc = useQueryClient();
 const { user } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
+
+// Plan que el visitante eligio en la Landing Page (?plan=business). Se destaca
+// para que el registro termine donde empezo: antes caia en el panel y tenia
+// que buscar por su cuenta el plan que ya habia elegido.
+const route = useRoute();
+const planDeLaLanding = computed(() => {
+  const p = String(route.query.plan ?? "").toLowerCase();
+  return TIER_LABEL[p] ? p : null;
+});
+const esElDeLaLanding = (plan) =>
+  Boolean(planDeLaLanding.value) && tierFromName(plan.name) === planDeLaLanding.value;
+
+onMounted(async () => {
+  if (!planDeLaLanding.value) return;
+  await nextTick();
+  document.getElementById("planes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 const INV_COLOR = { PAID: "green", PENDING: "amber", FAILED: "rose" };
 
@@ -230,15 +249,37 @@ function isChoosing(planId) {
         v-else
         class="py-6 text-center text-blue-100"
       >
-        {{ t("No tienes una suscripción activa.", "You have no active subscription.") }}
+        {{ t(
+          "Estás en el plan gratuito Starter: un local y hasta 10 equipos. Contrata un plan para ampliarlo.",
+          "You're on the free Starter plan: one site and up to 10 devices. Subscribe to a plan to expand it."
+        ) }}
       </p>
     </UiCard>
 
     <!-- Planes -->
-    <div>
+    <div id="planes">
       <h3 class="mb-4 font-display text-lg font-bold text-slate-900 dark:text-white">
         {{ t("Cambia de plan", "Change plan") }}
       </h3>
+
+      <p
+        v-if="planDeLaLanding && vigente?.planName && tierFromName(vigente.planName) === planDeLaLanding"
+        class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+      >
+        {{ t(
+          `Ya tienes el plan ${TIER_LABEL[planDeLaLanding]} que elegiste en la página de SEMS.`,
+          `You already have the ${TIER_LABEL[planDeLaLanding]} plan you picked on the SEMS website.`
+        ) }}
+      </p>
+      <p
+        v-else-if="planDeLaLanding"
+        class="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+      >
+        {{ t(
+          `Elegiste el plan ${TIER_LABEL[planDeLaLanding]} en la página de SEMS. Puedes contratarlo aquí.`,
+          `You picked the ${TIER_LABEL[planDeLaLanding]} plan on the SEMS website. You can subscribe here.`
+        ) }}
+      </p>
 
       <p
         v-if="paidMsg"
@@ -264,11 +305,18 @@ function isChoosing(planId) {
           :key="plan.id"
           :class="[
             'relative flex flex-col rounded-card border p-6',
+            esElDeLaLanding(plan) ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-navy-950' : '',
             plan.recommended
               ? 'border-blue-600 bg-white shadow-md dark:bg-navy-900'
               : 'border-slate-200 bg-white dark:border-navy-800 dark:bg-navy-900',
           ]"
         >
+          <span
+            v-if="esElDeLaLanding(plan)"
+            class="absolute -top-3 right-4 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white"
+          >
+            {{ t("Tu elección", "Your pick") }}
+          </span>
           <span
             v-if="plan.recommended"
             class="absolute -top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white"
