@@ -42,7 +42,12 @@ const { data: subscription } = useQuery({
 });
 
 const planName = computed(() => subscription.value?.planName);
-const isPaid = computed(() => Boolean(planName.value) && (subscription.value?.price ?? 0) > 0);
+// Un plan de pago cancelado ya no esta "activo", aunque conserve su nombre.
+const isPaid = computed(() =>
+  Boolean(planName.value)
+  && subscription.value?.status === "ACTIVE"
+  && (subscription.value?.price ?? 0) > 0
+);
 </script>
 
 <template>

@@ -92,11 +92,33 @@ const elegirGratis = useMutation({
   },
 });
 
+// Solo una suscripcion activa es "el plan actual": una cancelada ya no rige, y
+// antes dejaba su tarjeta deshabilitada, sin forma de volver a elegirla.
+const vigente = computed(() => (sub.value?.status === "ACTIVE" ? sub.value : null));
+
 function elegir(plan) {
   payError.value = "";
   paidMsg.value = "";
-  if (plan.price > 0) pagando.value = plan;
-  else elegirGratis.mutate(plan);
+  if (plan.price > 0) {
+    pagando.value = plan;
+    return;
+  }
+  // Bajar de un plan de pago al gratuito es inmediato y no se reembolsa: se
+  // pregunta antes, porque un clic suelto hacia perder lo ya pagado.
+  if (vigente.value?.price > 0 && !window.confirm(t(
+    `Pasarás a ${plan.name} ahora mismo y perderás lo que queda del periodo pagado de ${vigente.value.planName}. ¿Continuar?`,
+    `You'll move to ${plan.name} right away and lose the rest of the paid ${vigente.value.planName} period. Continue?`
+  ))) return;
+  elegirGratis.mutate(plan);
+}
+
+function onCancelar() {
+  // El backend cancela en el acto; el texto anterior ("cancelar renovacion")
+  // daba a entender que el plan seguia hasta fin de mes.
+  if (window.confirm(t(
+    "La suscripción se cancela ahora y tu cuenta vuelve a los límites del plan Starter. ¿Cancelar?",
+    "The subscription is cancelled now and your account goes back to the Starter plan limits. Cancel it?"
+  ))) cancel.mutate();
 }
 
 function onPagado(plan) {
@@ -168,7 +190,7 @@ function isChoosing(planId) {
       >
         <div>
           <p class="text-sm text-blue-100/90">
-            {{ t("Tu plan actual", "Your current plan") }}
+            {{ sub.status === "ACTIVE" ? t("Tu plan actual", "Your current plan") : t("Tu último plan", "Your last plan") }}
           </p>
           <div class="mt-1 flex items-center gap-3">
             <p class="font-display text-3xl font-extrabold">
@@ -182,8 +204,11 @@ function isChoosing(planId) {
             {{ soles(sub.price) }} / {{ sub.period }}
             <!-- Sin fecha de fin no hay nada que anunciar: "se renueva el —"
                  parecia un dato que faltaba. -->
-            <template v-if="sub.renewalDate && sub.renewalDate !== '—'">
+            <template v-if="sub.status === 'ACTIVE' && sub.renewalDate && sub.renewalDate !== '—'">
               · {{ t("se renueva el", "renews on") }} {{ sub.renewalDate }}
+            </template>
+            <template v-else-if="sub.status !== 'ACTIVE'">
+              · {{ t("sin renovación; rigen los límites de Starter", "not renewing; Starter limits apply") }}
             </template>
           </p>
         </div>
@@ -192,13 +217,13 @@ function isChoosing(planId) {
           type="button"
           :disabled="cancel.isPending.value"
           class="inline-flex items-center gap-2 rounded-lg bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/25 disabled:opacity-60"
-          @click="cancel.mutate()"
+          @click="onCancelar"
         >
           <LoaderCircle
             v-if="cancel.isPending.value"
             class="h-4 w-4 animate-spin"
           />
-          {{ t("Cancelar renovación", "Cancel renewal") }}
+          {{ t("Cancelar suscripción", "Cancel subscription") }}
         </button>
       </div>
       <p
@@ -277,7 +302,7 @@ function isChoosing(planId) {
 
           <div class="mt-6">
             <UiButton
-              v-if="sub?.planId === plan.id"
+              v-if="vigente?.planId === plan.id"
               variant="outline"
               class="w-full"
               disabled

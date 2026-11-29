@@ -4,7 +4,7 @@
 </script>
 
 <template>
-  <div class="mb-4 flex items-center justify-between gap-3">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <h3 class="font-display text-base font-bold text-slate-900 dark:text-white">
       <slot />
     </h3>

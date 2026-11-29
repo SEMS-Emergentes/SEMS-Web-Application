@@ -46,6 +46,15 @@ const MOTIVOS = {
   insufficient_funds: ["Fondos insuficientes.", "Insufficient funds."],
 };
 
+// El backend valida la tarjeta y responde en ingles, que es su idioma de API.
+// Se traduce aqui porque esos textos le llegan tal cual a quien esta pagando.
+const VALIDACIONES = [
+  [/card_number/, ["El número de tarjeta no es válido.", "The card number isn't valid."]],
+  [/expired/, ["La tarjeta está vencida.", "The card has expired."]],
+  [/exp_month|exp_year/, ["El vencimiento no es válido.", "The expiry date isn't valid."]],
+  [/cvc/, ["El CVC tiene 3 o 4 dígitos.", "The CVC has 3 or 4 digits."]],
+];
+
 const pagar = useMutation({
   mutationFn: () => purchasePlan({
     userId: props.userId,
@@ -64,7 +73,8 @@ const pagar = useMutation({
       const m = MOTIVOS[data?.message];
       error.value = m ? t(...m) : t("El pago fue rechazado.", "The payment was declined.");
     } else {
-      error.value = data?.message || t("No se pudo procesar el pago.", "Couldn't process the payment.");
+      const v = VALIDACIONES.find(([patron]) => patron.test(data?.message ?? ""));
+      error.value = v ? t(...v[1]) : t("No se pudo procesar el pago.", "Couldn't process the payment.");
     }
   },
 });

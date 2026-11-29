@@ -111,6 +111,9 @@ const dayOptions = [
 
 // Comparacion contra el periodo anterior: subir es malo, bajar es bueno.
 const trend = computed(() => {
+  // Sin consumo en el periodo anterior no hay base: un 0% contra nada decia
+  // "se mantuvo igual" aunque el consumo hubiera pasado de 0 a varios kWh.
+  if ((comparison.value?.previousKwh ?? 0) <= 0) return "nobase";
   const delta = comparison.value?.deltaPct ?? 0;
   if (delta === 0) return "flat";
   return delta > 0 ? "up" : "down";
@@ -118,12 +121,19 @@ const trend = computed(() => {
 
 const trendClass = computed(() => ({
   flat: "bg-slate-50 text-slate-600 dark:bg-navy-800 dark:text-slate-300",
+  nobase: "bg-slate-50 text-slate-600 dark:bg-navy-800 dark:text-slate-300",
   up: "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300",
   down: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
 }[trend.value]));
 
 const trendMessage = computed(() => {
   const abs = Math.abs(comparison.value?.deltaPct ?? 0);
+  if (trend.value === "nobase") {
+    return t(
+      "Aún no hay consumo del periodo anterior para comparar.",
+      "There's no usage from the previous period to compare yet."
+    );
+  }
   if (trend.value === "flat") return t("Tu consumo se mantuvo igual.", "Your usage stayed the same.");
   if (trend.value === "up") {
     return `${t("Subiste", "Up")} ${abs}% ${t("vs. el periodo anterior.", "vs. the previous period.")}`;

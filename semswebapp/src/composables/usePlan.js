@@ -22,7 +22,11 @@ export function usePlanTier() {
     enabled: computed(() => Boolean(user.value)),
   });
 
-  return computed(() => tierFromName(data.value?.planName));
+  // Una suscripcion cancelada no da acceso: antes un Business cancelado seguia
+  // abriendo Analitica y Reportes.
+  return computed(() =>
+    tierFromName(data.value?.status === "ACTIVE" ? data.value.planName : undefined)
+  );
 }
 
 /**
@@ -48,7 +52,8 @@ export function usePlanDeviceLimit() {
 
   return computed(() => {
     const lista = plans.value ?? [];
-    const plan = lista.find((p) => p.id === sub.value?.planId) ?? lista.find((p) => p.price === 0);
+    const activa = sub.value?.status === "ACTIVE" ? sub.value : null;
+    const plan = lista.find((p) => p.id === activa?.planId) ?? lista.find((p) => p.price === 0);
     const valor = plan?.features?.find((f) => f.code === "DEVICES_PER_SITE_LIMIT")?.value;
     const n = Number.parseInt(valor, 10);
     return Number.isFinite(n) && n > 0 ? n : Number.POSITIVE_INFINITY;
