@@ -35,7 +35,7 @@ async function onSubmit() {
 <template>
   <AuthShell
     :title="t('Crea tu cuenta', 'Create your account')"
-    :subtitle="t('Empieza tu prueba gratis de 30 días.', 'Start your 30-day free trial.')"
+    :subtitle="t('Empieza gratis con el plan Starter: un local, sin tarjeta.', 'Start free on the Starter plan: one site, no card needed.')"
   >
     <form
       class="space-y-4"

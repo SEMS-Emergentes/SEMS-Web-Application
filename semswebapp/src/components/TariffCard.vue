@@ -31,6 +31,7 @@ const siteId = ref("");
 const kwhPunta = ref("");
 const kwhFuera = ref("");
 const demandaMaxima = ref("");
+const aviso = ref("");
 
 const { data: organizacion } = useQuery({
   queryKey: computed(() => ["org", props.userId]),
@@ -65,6 +66,9 @@ const estimar = useMutation({
     maxDemandKw: Number(demandaMaxima.value || 0),
     contractedPowerKw: Number(local.value.contractedPowerKw),
   }),
+  onError: () => {
+    aviso.value = t("No se pudo calcular el recibo.", "Couldn't estimate the bill.");
+  },
 });
 
 const estimacion = computed(() => estimar.data.value ?? null);
@@ -74,6 +78,16 @@ const pesoDeLaPotencia = computed(() => estimacion.value?.powerSharePct ?? null)
 
 function onEstimar() {
   if (!local.value) return;
+  // Con todo vacio el boton no hacia nada visible y parecia roto.
+  const kwh = Number(kwhPunta.value || 0) + Number(kwhFuera.value || 0);
+  if (!(kwh > 0)) {
+    aviso.value = t(
+      "Escribe los kWh del mes (en punta, fuera de punta o ambos).",
+      "Enter the month's kWh (peak, off-peak or both)."
+    );
+    return;
+  }
+  aviso.value = "";
   estimar.mutate();
 }
 </script>
@@ -215,6 +229,12 @@ function onEstimar() {
             {{ t("Calcular", "Calculate") }}
           </UiButton>
         </form>
+        <p
+          v-if="aviso"
+          class="mt-2 text-xs text-rose-600 dark:text-rose-400"
+        >
+          {{ aviso }}
+        </p>
 
         <div
           v-if="estimacion"
