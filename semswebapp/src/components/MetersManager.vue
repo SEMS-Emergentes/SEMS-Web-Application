@@ -10,6 +10,7 @@ import UiLoading from "./ui/UiLoading.vue";
 import UiErrorState from "./ui/UiErrorState.vue";
 import QrScannerModal from "./QrScannerModal.vue";
 import MeterCredentialModal from "./MeterCredentialModal.vue";
+import MeterLatestReading from "./MeterLatestReading.vue";
 import {
   getMeters,
   linkMeter,
@@ -267,6 +268,7 @@ function confirmUnlink(meterId) {
             <p class="truncate font-semibold text-slate-900 dark:text-white">
               {{ m.name }}
             </p>
+            <MeterLatestReading :meter-id="m.meterId" />
             <p class="text-xs text-slate-400">
               {{ ultimoContacto(m) }}
             </p>

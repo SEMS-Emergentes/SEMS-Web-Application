@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
 import {
   LayoutDashboard, Cpu, Activity, LineChart, Bell, FileText, Building2, CreditCard, Zap, X, Lock,
+  Smartphone, Globe,
 } from "lucide-vue-next";
+import { APK_URL, LANDING_URL } from "@/lib/links";
 import { getMySubscription } from "@/services/subscriptions.service";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
@@ -121,6 +123,33 @@ const isPaid = computed(() =>
               />
             </a>
           </RouterLink>
+        </li>
+      </ul>
+
+      <!-- Enlaces fuera de la web: la app movil y la pagina del producto. -->
+      <p class="mt-6 px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {{ t("Más de SEMS", "More from SEMS") }}
+      </p>
+      <ul class="space-y-1">
+        <li>
+          <a
+            :href="APK_URL"
+            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-800 dark:hover:text-white"
+          >
+            <Smartphone class="h-5 w-5" />
+            {{ t("Descargar app Android", "Download Android app") }}
+          </a>
+        </li>
+        <li>
+          <a
+            :href="LANDING_URL"
+            target="_blank"
+            rel="noopener"
+            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-800 dark:hover:text-white"
+          >
+            <Globe class="h-5 w-5" />
+            {{ t("Sitio de SEMS", "SEMS website") }}
+          </a>
         </li>
       </ul>
     </nav>

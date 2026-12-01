@@ -7,7 +7,7 @@ import { TIER_LABEL } from "@/lib/plan";
 
 // Bloque que se muestra cuando una funcionalidad requiere un plan superior.
 const props = defineProps({
-  required: { type: String, required: true }, // free | plus | pro
+  required: { type: String, required: true }, // starter | business | enterprise
   title: { type: String, required: true },
   description: { type: String, required: true },
   // Version reducida para columnas laterales, donde el bloque grande desplaza

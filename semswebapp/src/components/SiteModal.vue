@@ -12,6 +12,9 @@ import { useLangStore } from "@/stores/lang";
 const props = defineProps({
   site: { type: Object, default: null },
   loading: { type: Boolean, default: false },
+  // Motivo por el que el servidor rechazo el guardado (por ejemplo, el cupo
+  // de locales del plan). Sin esto el modal se quedaba abierto sin explicar.
+  error: { type: String, default: "" },
 });
 
 const emit = defineEmits(["close", "save"]);
@@ -145,6 +148,19 @@ function onSubmit() {
         </p>
       </div>
 
+      <p
+        v-if="error"
+        class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+      >
+        {{ error }}
+        <RouterLink
+          v-if="error.includes('Business') || error.includes('Enterprise')"
+          to="/subscription"
+          class="font-semibold underline"
+        >
+          {{ t("Ver planes", "See plans") }}
+        </RouterLink>
+      </p>
       <div class="flex justify-end gap-2 pt-2">
         <UiButton
           variant="outline"

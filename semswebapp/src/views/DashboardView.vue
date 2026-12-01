@@ -1,8 +1,8 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
-import { TrendingDown, Zap, Cpu, Receipt, Lightbulb, TriangleAlert } from "lucide-vue-next";
+import { TrendingDown, TrendingUp, Zap, Cpu, Receipt, Lightbulb, TriangleAlert, Building2 } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiCardTitle from "@/components/ui/UiCardTitle.vue";
 import UiBadge from "@/components/ui/UiBadge.vue";
@@ -68,6 +68,75 @@ const { data: unreadAlerts } = useQuery({
   enabled,
 });
 
+// ------------------------------------------------------------ local elegido
+// El panel sumaba todos los locales sin decirlo, y en una cadena no se sabia
+// que local se estaba mirando (H-05). Ahora se nombra y se puede cambiar; las
+// lecturas se asignan al local por su medidor y los equipos por su local.
+const { data: organization } = useQuery({
+  queryKey: computed(() => ["my-organization", user.value?.id]),
+  queryFn: () => getMyOrganization(user.value.id),
+  enabled,
+});
+
+const { data: sites } = useQuery({
+  queryKey: computed(() => ["sites", organization.value?.organizationId]),
+  queryFn: () => listSites(organization.value.organizationId),
+  enabled: computed(() => Boolean(organization.value?.organizationId)),
+});
+
+const { data: meters } = useQuery({
+  queryKey: computed(() => ["meters", user.value?.id]),
+  queryFn: () => getMeters(user.value.id),
+  enabled,
+});
+
+const CLAVE_LOCAL = "sems-dashboard-site";
+const TODOS = "";
+const localElegido = ref(TODOS);
+try {
+  localElegido.value = localStorage.getItem(CLAVE_LOCAL) ?? TODOS;
+} catch {
+  /* sin almacenamiento se empieza por todos los locales */
+}
+watch(localElegido, (v) => {
+  try {
+    localStorage.setItem(CLAVE_LOCAL, v);
+  } catch {
+    /* la eleccion dura lo que dure la pagina */
+  }
+});
+// Un local guardado que ya no existe (archivado, otra cuenta) no debe dejar el
+// panel vacio sin explicacion.
+watch(sites, (lista) => {
+  if (lista && localElegido.value && !lista.some((s) => s.siteId === localElegido.value)) {
+    localElegido.value = TODOS;
+  }
+});
+
+const nombreDelLocal = computed(() => {
+  const lista = sites.value ?? [];
+  if (localElegido.value) return lista.find((s) => s.siteId === localElegido.value)?.name ?? "";
+  if (lista.length === 1) return lista[0].name;
+  return lista.length > 1
+    ? t(`Todos tus locales (${lista.length})`, `All your sites (${lista.length})`)
+    : "";
+});
+
+const localDelMedidor = computed(
+  () => new Map((meters.value ?? []).map((m) => [m.meterId, m.siteId]))
+);
+
+const lecturasDelLocal = computed(() => {
+  const todas = rawReadings.value ?? [];
+  if (!localElegido.value) return todas;
+  return todas.filter((r) => localDelMedidor.value.get(r.meter_id) === localElegido.value);
+});
+
+const equiposDelLocal = computed(() => {
+  const todos = devices.value ?? [];
+  return localElegido.value ? todos.filter((d) => d.siteId === localElegido.value) : todos;
+});
+
 // El desglose por equipo espera a los tres anteriores y se los pasa, asi que
 // solo consulta su propio endpoint.
 const datosBase = computed(() =>
@@ -82,15 +151,25 @@ const { data: consumption, isLoading: loadingConsumption, isError: errorConsumpt
   enabled: computed(() => Boolean(user.value) && datosBase.value !== null),
 });
 
+// El desglose llega para toda la cuenta; se queda con los equipos del local.
+const consumoDelLocal = computed(() => {
+  const lista = consumption.value ?? [];
+  if (!localElegido.value) return lista;
+  const ids = new Set(equiposDelLocal.value.map((d) => d.deviceId));
+  const propios = lista.filter((c) => ids.has(c.deviceId));
+  const total = propios.reduce((s, c) => s + c.kwh, 0);
+  return propios.map((c) => ({ ...c, pct: total > 0 ? Math.round((c.kwh / total) * 100) : 0 }));
+});
+
 // Lecturas por dia: la ventana larga para el resumen, recortada para el grafico.
-const readings = computed(() => aggregateByDay(rawReadings.value ?? [], SUMMARY_DAYS));
+const readings = computed(() => aggregateByDay(lecturasDelLocal.value, SUMMARY_DAYS));
 const chartReadings = computed(() => readings.value.slice(-CHART_DAYS));
 
 const summary = computed(() =>
   summarize({
-    consumption: consumption.value ?? [],
+    consumption: consumoDelLocal.value,
     readings: readings.value,
-    devices: devices.value ?? [],
+    devices: equiposDelLocal.value,
     unreadAlerts: unreadAlerts.value ?? 0,
   })
 );
@@ -103,25 +182,6 @@ const errorSummary = computed(() => errorReadings.value && errorDevices.value);
 const cuentaNueva = computed(
   () => rawReadings.value?.length === 0 && devices.value?.length === 0
 );
-const revisarAlta = computed(() => Boolean(user.value) && cuentaNueva.value);
-
-const { data: organization } = useQuery({
-  queryKey: computed(() => ["my-organization", user.value?.id]),
-  queryFn: () => getMyOrganization(user.value.id),
-  enabled: revisarAlta,
-});
-
-const { data: sites } = useQuery({
-  queryKey: computed(() => ["sites", organization.value?.organizationId]),
-  queryFn: () => listSites(organization.value.organizationId),
-  enabled: computed(() => revisarAlta.value && Boolean(organization.value?.organizationId)),
-});
-
-const { data: meters } = useQuery({
-  queryKey: computed(() => ["meters", user.value?.id]),
-  queryFn: () => getMeters(user.value.id),
-  enabled: revisarAlta,
-});
 
 const { data: recs, isLoading: loadingRecs, isError: errorRecs } = useQuery({
   queryKey: computed(() => ["recommendations", user.value?.id]),
@@ -140,13 +200,32 @@ const topRecs = computed(() => (recs.value ?? []).slice(0, 3));
 
 // Textos de las dos tarjetas que antes afirmaban cosas sin tener los datos.
 const ahorro = computed(() =>
-  summary.value.savingAmount === null ? "—" : soles(summary.value.savingAmount)
+  summary.value.savingAmount === null ? "—" : soles(Math.abs(summary.value.savingAmount))
 );
-const ahorroPie = computed(() =>
-  summary.value.savingPct === null
-    ? t("Aún sin histórico para comparar", "No history to compare yet")
-    : `${pct(summary.value.savingPct)} ${t("vs. la quincena anterior", "vs. the previous fortnight")}`
+// Un ahorro negativo se leia como un error del sistema (H-01). Se dice con
+// palabras: esta quincena se gasto mas que la anterior.
+const gastoMayor = computed(() => (summary.value.savingAmount ?? 0) < 0);
+const ahorroEtiqueta = computed(() =>
+  gastoMayor.value
+    ? t("Gasto extra de la quincena", "Extra spend this fortnight")
+    : t("Ahorro de la quincena", "Savings this fortnight")
 );
+const ahorroPie = computed(() => {
+  if (summary.value.savingPct === null) {
+    return t("Aún sin histórico para comparar", "No history to compare yet");
+  }
+  if (gastoMayor.value) {
+    return t(
+      `Gastaste ${pct(Math.abs(summary.value.savingPct))} más que la quincena anterior`,
+      `You spent ${pct(Math.abs(summary.value.savingPct))} more than the previous fortnight`
+    );
+  }
+  return `${pct(summary.value.savingPct)} ${t("menos que la quincena anterior", "less than the previous fortnight")}`;
+});
+const ahorroAyuda = computed(() => t(
+  "Compara lo gastado en los últimos 15 días con los 15 anteriores. Si es negativo, gastaste más: revisa qué equipo subió en «Por dispositivo».",
+  "Compares the spend of the last 15 days with the 15 before. If it's negative you spent more: check which device went up under “By device”."
+));
 const proyeccionPie = computed(() =>
   summary.value.projectedCost === null
     ? t("Sin lecturas todavía", "No readings yet")
@@ -164,9 +243,38 @@ function colorAt(i) {
       <h2 class="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
         {{ t("Hola", "Hi") }}, {{ firstName }}
       </h2>
-      <p class="text-sm text-slate-500 dark:text-slate-400">
-        {{ t("Este es el resumen energético de tu establecimiento.", `This is your establishment's energy overview.`) }}
-      </p>
+      <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <span>{{ t("Resumen energético de", "Energy overview for") }}</span>
+        <span
+          v-if="(sites?.length ?? 0) <= 1"
+          class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200"
+        >
+          <Building2 class="h-4 w-4" />
+          {{ nombreDelLocal || t("tu establecimiento", "your establishment") }}
+        </span>
+        <label
+          v-else
+          class="inline-flex items-center gap-1.5"
+        >
+          <Building2 class="h-4 w-4" />
+          <span class="sr-only">{{ t("Local", "Site") }}</span>
+          <select
+            v-model="localElegido"
+            class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-200"
+          >
+            <option :value="TODOS">
+              {{ t(`Todos tus locales (${sites.length})`, `All your sites (${sites.length})`) }}
+            </option>
+            <option
+              v-for="s in sites"
+              :key="s.siteId"
+              :value="s.siteId"
+            >
+              {{ s.name }}
+            </option>
+          </select>
+        </label>
+      </div>
     </div>
 
     <GettingStartedCard
@@ -185,11 +293,12 @@ function colorAt(i) {
       class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
     >
       <KpiCard
-        :icon="TrendingDown"
-        tone="green"
-        :label="t('Ahorro de la quincena', 'Savings this fortnight')"
+        :icon="gastoMayor ? TrendingUp : TrendingDown"
+        :tone="gastoMayor ? 'amber' : 'green'"
+        :label="ahorroEtiqueta"
         :value="ahorro"
         :hint="ahorroPie"
+        :help="ahorroAyuda"
       />
       <KpiCard
         :icon="Receipt"
@@ -210,7 +319,9 @@ function colorAt(i) {
         tone="slate"
         :label="t('Dispositivos activos', 'Active devices')"
         :value="String(summary.activeDevices)"
-        :hint="`${summary.unreadAlerts} ${t('alertas sin leer', 'unread alerts')}`"
+        :hint="summary.unreadAlerts === 1
+          ? t('1 alerta sin leer', '1 unread alert')
+          : `${summary.unreadAlerts} ${t('alertas sin leer', 'unread alerts')}`"
       />
     </div>
 
@@ -248,7 +359,7 @@ function colorAt(i) {
         <UiLoading v-if="loadingConsumption" />
         <UiErrorState v-else-if="errorConsumption" />
         <UiEmptyState
-          v-else-if="(consumption?.length ?? 0) === 0"
+          v-else-if="consumoDelLocal.length === 0"
           :message="t('Sin consumo por equipo.', 'No per-device usage.')"
           :hint="t(
             'Registra tus equipos para ver cuánto gasta cada uno.',
@@ -260,7 +371,7 @@ function colorAt(i) {
           class="space-y-3.5"
         >
           <li
-            v-for="(d, i) in consumption"
+            v-for="(d, i) in consumoDelLocal"
             :key="d.deviceId"
           >
             <div class="mb-1 flex items-center justify-between text-sm">
