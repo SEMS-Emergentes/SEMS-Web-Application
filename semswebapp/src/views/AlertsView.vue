@@ -2,7 +2,7 @@
 import { ref, computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
-import { Bell, Gauge, Check, LoaderCircle, Plus } from "lucide-vue-next";
+import { Bell, Gauge, Check, Eye, LoaderCircle, Plus } from "lucide-vue-next";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiCardTitle from "@/components/ui/UiCardTitle.vue";
 import UiBadge from "@/components/ui/UiBadge.vue";
@@ -15,6 +15,9 @@ import SeverityBadge from "@/components/ui/SeverityBadge.vue";
 import ThresholdModal from "@/components/ThresholdModal.vue";
 import DemandRulesCard from "@/components/DemandRulesCard.vue";
 import InactivityRulesCard from "@/components/InactivityRulesCard.vue";
+import UpgradeGate from "@/components/UpgradeGate.vue";
+import { usePlanTier } from "@/composables/usePlan";
+import { hasTier } from "@/lib/plan";
 import {
   getAlerts,
   updateAlertStatus,
@@ -31,6 +34,10 @@ import { useLangStore } from "@/stores/lang";
 const qc = useQueryClient();
 const { user } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
+// El aviso de demanda es del plan Business (DEMAND_ALERTS), como la analitica y
+// los reportes; antes se podia usar sin plan y no se veia por que pagar.
+const tier = usePlanTier();
+const conAvisoDeDemanda = computed(() => hasTier(tier.value, "business"));
 
 const STATUS_COLOR = { ACTIVE: "rose", ACKNOWLEDGED: "amber", RESOLVED: "green" };
 
@@ -70,9 +77,14 @@ const { data: prefs, isLoading: loadingPrefs, isError: errorPrefs } = useQuery({
   enabled,
 });
 
-const resolve = useMutation({
-  mutationFn: (id) => updateAlertStatus(id, "RESOLVED"),
-  onSuccess: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
+// La pestana "Vistas" no tenia como llenarse: solo existia "Resolver". Marcar
+// como vista deja constancia de que alguien lo reviso sin darlo por cerrado.
+const cambiarEstado = useMutation({
+  mutationFn: ({ id, status }) => updateAlertStatus(id, status),
+  onSuccess: () => {
+    qc.invalidateQueries({ queryKey: ["alerts"] });
+    qc.invalidateQueries({ queryKey: ["alerts-unread"] });
+  },
 });
 
 const addThreshold = useMutation({
@@ -128,8 +140,9 @@ const deviceOptions = computed(() =>
   (devices.value ?? []).map((d) => ({ id: d.deviceId, name: d.deviceName }))
 );
 
-function isResolving(id) {
-  return resolve.isPending.value && resolve.variables.value === id;
+function enCurso(id, status) {
+  const v = cambiarEstado.variables.value;
+  return cambiarEstado.isPending.value && v?.id === id && v?.status === status;
 }
 </script>
 
@@ -149,7 +162,7 @@ function isResolving(id) {
       </p>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Bandeja de alertas -->
       <UiCard class="lg:col-span-2">
         <UiCardTitle>
@@ -200,27 +213,46 @@ function isResolving(id) {
               <p class="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">
                 {{ a.message }}
               </p>
-              <div class="mt-2 flex items-center justify-between gap-2">
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[11px] text-slate-400">
                   {{ a.deviceName ? `${a.deviceName} · ` : "" }}{{ a.createdAt }}
                 </span>
-                <UiButton
-                  v-if="a.status !== 'RESOLVED'"
-                  variant="ghost"
-                  class="!py-1 !text-xs"
-                  :disabled="resolve.isPending.value"
-                  @click="resolve.mutate(a.id)"
-                >
-                  <LoaderCircle
-                    v-if="isResolving(a.id)"
-                    class="h-3.5 w-3.5 animate-spin"
-                  />
-                  <Check
-                    v-else
-                    class="h-3.5 w-3.5"
-                  />
-                  {{ t("Resolver", "Resolve") }}
-                </UiButton>
+                <div class="flex items-center gap-1">
+                  <UiButton
+                    v-if="a.status === 'ACTIVE'"
+                    variant="ghost"
+                    class="!py-1 !text-xs"
+                    :disabled="cambiarEstado.isPending.value"
+                    @click="cambiarEstado.mutate({ id: a.id, status: 'ACKNOWLEDGED' })"
+                  >
+                    <LoaderCircle
+                      v-if="enCurso(a.id, 'ACKNOWLEDGED')"
+                      class="h-3.5 w-3.5 animate-spin"
+                    />
+                    <Eye
+                      v-else
+                      class="h-3.5 w-3.5"
+                    />
+                    {{ t("Marcar como vista", "Mark as seen") }}
+                  </UiButton>
+                  <UiButton
+                    v-if="a.status !== 'RESOLVED'"
+                    variant="ghost"
+                    class="!py-1 !text-xs"
+                    :disabled="cambiarEstado.isPending.value"
+                    @click="cambiarEstado.mutate({ id: a.id, status: 'RESOLVED' })"
+                  >
+                    <LoaderCircle
+                      v-if="enCurso(a.id, 'RESOLVED')"
+                      class="h-3.5 w-3.5 animate-spin"
+                    />
+                    <Check
+                      v-else
+                      class="h-3.5 w-3.5"
+                    />
+                    {{ t("Resolver", "Resolve") }}
+                  </UiButton>
+                </div>
               </div>
             </div>
           </li>
@@ -232,8 +264,18 @@ function isResolving(id) {
         <!-- Aviso de demanda: va primero porque es el que evita el cargo mas
              caro del recibo, no el que mas alertas produce. -->
         <DemandRulesCard
-          v-if="user"
+          v-if="user && conAvisoDeDemanda"
           :user-id="user.id"
+        />
+        <UpgradeGate
+          v-else-if="user"
+          compact
+          required="business"
+          :title="t('Aviso de demanda', 'Demand warning')"
+          :description="t(
+            'Te avisa antes de pasar la potencia contratada, el cargo más caro del recibo. Disponible desde el plan Business.',
+            'It warns you before you exceed the contracted power, the costliest charge on the bill. Available from the Business plan.'
+          )"
         />
 
         <!-- Equipos que dejaron de reportar: debajo de la demanda porque un

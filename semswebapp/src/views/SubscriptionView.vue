@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, nextTick } from "vue";
+import { useRoute } from "vue-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { storeToRefs } from "pinia";
 import { Check, Star, LoaderCircle, Download } from "lucide-vue-next";
@@ -21,10 +22,28 @@ import { soles } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 import { planFeatureLabel } from "@/lib/planFeatures";
+import { tierFromName, TIER_LABEL } from "@/lib/plan";
 
 const qc = useQueryClient();
 const { user } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
+
+// Plan que el visitante eligio en la Landing Page (?plan=business). Se destaca
+// para que el registro termine donde empezo: antes caia en el panel y tenia
+// que buscar por su cuenta el plan que ya habia elegido.
+const route = useRoute();
+const planDeLaLanding = computed(() => {
+  const p = String(route.query.plan ?? "").toLowerCase();
+  return TIER_LABEL[p] ? p : null;
+});
+const esElDeLaLanding = (plan) =>
+  Boolean(planDeLaLanding.value) && tierFromName(plan.name) === planDeLaLanding.value;
+
+onMounted(async () => {
+  if (!planDeLaLanding.value) return;
+  await nextTick();
+  document.getElementById("planes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 const INV_COLOR = { PAID: "green", PENDING: "amber", FAILED: "rose" };
 
@@ -92,11 +111,33 @@ const elegirGratis = useMutation({
   },
 });
 
+// Solo una suscripcion activa es "el plan actual": una cancelada ya no rige, y
+// antes dejaba su tarjeta deshabilitada, sin forma de volver a elegirla.
+const vigente = computed(() => (sub.value?.status === "ACTIVE" ? sub.value : null));
+
 function elegir(plan) {
   payError.value = "";
   paidMsg.value = "";
-  if (plan.price > 0) pagando.value = plan;
-  else elegirGratis.mutate(plan);
+  if (plan.price > 0) {
+    pagando.value = plan;
+    return;
+  }
+  // Bajar de un plan de pago al gratuito es inmediato y no se reembolsa: se
+  // pregunta antes, porque un clic suelto hacia perder lo ya pagado.
+  if (vigente.value?.price > 0 && !window.confirm(t(
+    `Pasarás a ${plan.name} ahora mismo y perderás lo que queda del periodo pagado de ${vigente.value.planName}. ¿Continuar?`,
+    `You'll move to ${plan.name} right away and lose the rest of the paid ${vigente.value.planName} period. Continue?`
+  ))) return;
+  elegirGratis.mutate(plan);
+}
+
+function onCancelar() {
+  // El backend cancela en el acto; el texto anterior ("cancelar renovacion")
+  // daba a entender que el plan seguia hasta fin de mes.
+  if (window.confirm(t(
+    "La suscripción se cancela ahora y tu cuenta vuelve a los límites del plan Starter. ¿Cancelar?",
+    "The subscription is cancelled now and your account goes back to the Starter plan limits. Cancel it?"
+  ))) cancel.mutate();
 }
 
 function onPagado(plan) {
@@ -168,7 +209,7 @@ function isChoosing(planId) {
       >
         <div>
           <p class="text-sm text-blue-100/90">
-            {{ t("Tu plan actual", "Your current plan") }}
+            {{ sub.status === "ACTIVE" ? t("Tu plan actual", "Your current plan") : t("Tu último plan", "Your last plan") }}
           </p>
           <div class="mt-1 flex items-center gap-3">
             <p class="font-display text-3xl font-extrabold">
@@ -182,8 +223,11 @@ function isChoosing(planId) {
             {{ soles(sub.price) }} / {{ sub.period }}
             <!-- Sin fecha de fin no hay nada que anunciar: "se renueva el —"
                  parecia un dato que faltaba. -->
-            <template v-if="sub.renewalDate && sub.renewalDate !== '—'">
+            <template v-if="sub.status === 'ACTIVE' && sub.renewalDate && sub.renewalDate !== '—'">
               · {{ t("se renueva el", "renews on") }} {{ sub.renewalDate }}
+            </template>
+            <template v-else-if="sub.status !== 'ACTIVE'">
+              · {{ t("sin renovación; rigen los límites de Starter", "not renewing; Starter limits apply") }}
             </template>
           </p>
         </div>
@@ -192,28 +236,50 @@ function isChoosing(planId) {
           type="button"
           :disabled="cancel.isPending.value"
           class="inline-flex items-center gap-2 rounded-lg bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/25 disabled:opacity-60"
-          @click="cancel.mutate()"
+          @click="onCancelar"
         >
           <LoaderCircle
             v-if="cancel.isPending.value"
             class="h-4 w-4 animate-spin"
           />
-          {{ t("Cancelar renovación", "Cancel renewal") }}
+          {{ t("Cancelar suscripción", "Cancel subscription") }}
         </button>
       </div>
       <p
         v-else
         class="py-6 text-center text-blue-100"
       >
-        {{ t("No tienes una suscripción activa.", "You have no active subscription.") }}
+        {{ t(
+          "Estás en el plan gratuito Starter: un local y hasta 10 equipos. Contrata un plan para ampliarlo.",
+          "You're on the free Starter plan: one site and up to 10 devices. Subscribe to a plan to expand it."
+        ) }}
       </p>
     </UiCard>
 
     <!-- Planes -->
-    <div>
+    <div id="planes">
       <h3 class="mb-4 font-display text-lg font-bold text-slate-900 dark:text-white">
         {{ t("Cambia de plan", "Change plan") }}
       </h3>
+
+      <p
+        v-if="planDeLaLanding && vigente?.planName && tierFromName(vigente.planName) === planDeLaLanding"
+        class="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+      >
+        {{ t(
+          `Ya tienes el plan ${TIER_LABEL[planDeLaLanding]} que elegiste en la página de SEMS.`,
+          `You already have the ${TIER_LABEL[planDeLaLanding]} plan you picked on the SEMS website.`
+        ) }}
+      </p>
+      <p
+        v-else-if="planDeLaLanding"
+        class="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+      >
+        {{ t(
+          `Elegiste el plan ${TIER_LABEL[planDeLaLanding]} en la página de SEMS. Puedes contratarlo aquí.`,
+          `You picked the ${TIER_LABEL[planDeLaLanding]} plan on the SEMS website. You can subscribe here.`
+        ) }}
+      </p>
 
       <p
         v-if="paidMsg"
@@ -239,11 +305,18 @@ function isChoosing(planId) {
           :key="plan.id"
           :class="[
             'relative flex flex-col rounded-card border p-6',
+            esElDeLaLanding(plan) ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-navy-950' : '',
             plan.recommended
               ? 'border-blue-600 bg-white shadow-md dark:bg-navy-900'
               : 'border-slate-200 bg-white dark:border-navy-800 dark:bg-navy-900',
           ]"
         >
+          <span
+            v-if="esElDeLaLanding(plan)"
+            class="absolute -top-3 right-4 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white"
+          >
+            {{ t("Tu elección", "Your pick") }}
+          </span>
           <span
             v-if="plan.recommended"
             class="absolute -top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white"
@@ -277,7 +350,7 @@ function isChoosing(planId) {
 
           <div class="mt-6">
             <UiButton
-              v-if="sub?.planId === plan.id"
+              v-if="vigente?.planId === plan.id"
               variant="outline"
               class="w-full"
               disabled

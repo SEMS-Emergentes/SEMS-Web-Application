@@ -7,9 +7,12 @@ import { TIER_LABEL } from "@/lib/plan";
 
 // Bloque que se muestra cuando una funcionalidad requiere un plan superior.
 const props = defineProps({
-  required: { type: String, required: true }, // free | plus | pro
+  required: { type: String, required: true }, // starter | business | enterprise
   title: { type: String, required: true },
   description: { type: String, required: true },
+  // Version reducida para columnas laterales, donde el bloque grande desplaza
+  // todo lo demas.
+  compact: { type: Boolean, default: false },
 });
 
 const { t } = useLangStore();
@@ -19,13 +22,13 @@ const cta = computed(() => t(`Mejorar al plan ${label.value}`, `Upgrade to ${lab
 </script>
 
 <template>
-  <UiCard class="flex flex-col items-center gap-3 py-14 text-center">
+  <UiCard :class="['flex flex-col items-center gap-3 text-center', compact ? 'py-6' : 'py-14']">
     <span
       class="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"
     >
       <Lock class="h-7 w-7" />
     </span>
-    <h3 class="font-display text-xl font-extrabold text-slate-900 dark:text-white">
+    <h3 :class="['font-display font-extrabold text-slate-900 dark:text-white', compact ? 'text-base' : 'text-xl']">
       {{ title }}
     </h3>
     <p class="max-w-md text-sm text-slate-500 dark:text-slate-400">

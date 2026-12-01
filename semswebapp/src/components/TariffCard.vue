@@ -31,6 +31,7 @@ const siteId = ref("");
 const kwhPunta = ref("");
 const kwhFuera = ref("");
 const demandaMaxima = ref("");
+const aviso = ref("");
 
 const { data: organizacion } = useQuery({
   queryKey: computed(() => ["org", props.userId]),
@@ -65,6 +66,9 @@ const estimar = useMutation({
     maxDemandKw: Number(demandaMaxima.value || 0),
     contractedPowerKw: Number(local.value.contractedPowerKw),
   }),
+  onError: () => {
+    aviso.value = t("No se pudo calcular el recibo.", "Couldn't estimate the bill.");
+  },
 });
 
 const estimacion = computed(() => estimar.data.value ?? null);
@@ -74,6 +78,16 @@ const pesoDeLaPotencia = computed(() => estimacion.value?.powerSharePct ?? null)
 
 function onEstimar() {
   if (!local.value) return;
+  // Con todo vacio el boton no hacia nada visible y parecia roto.
+  const kwh = Number(kwhPunta.value || 0) + Number(kwhFuera.value || 0);
+  if (!(kwh > 0)) {
+    aviso.value = t(
+      "Escribe los kWh del mes (en punta, fuera de punta o ambos).",
+      "Enter the month's kWh (peak, off-peak or both)."
+    );
+    return;
+  }
+  aviso.value = "";
   estimar.mutate();
 }
 </script>
@@ -165,6 +179,26 @@ function onEstimar() {
           </div>
         </dl>
 
+        <!-- Los entrevistados no sabian que es la potencia contratada ni por que
+             se cobra aparte de la energia (H-04): se explica con su recibo. -->
+        <details class="mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-navy-800/60 dark:text-slate-300">
+          <summary class="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+            {{ t("¿Qué es la potencia contratada y el cargo por potencia?", "What are contracted power and the power charge?") }}
+          </summary>
+          <p class="mt-2">
+            {{ t(
+              `La potencia contratada (${local?.contractedPowerKw ?? "—"} kW en este local) es lo máximo que tu suministro puede pedir a la vez; figura en tu recibo y en tu contrato con la distribuidora.`,
+              `Contracted power (${local?.contractedPowerKw ?? "—"} kW at this site) is the most your supply can draw at once; it's on your bill and in your contract with the utility.`
+            ) }}
+          </p>
+          <p class="mt-1.5">
+            {{ t(
+              "El cargo por potencia se cobra cada mes según el pico más alto que alcanzaste, aunque haya durado unos minutos. Si ese pico pasa de lo contratado, el exceso se cobra a precio de penalización. Por eso conviene no encender a la vez los equipos grandes.",
+              "The power charge is billed every month on the highest peak you reached, even if it lasted a few minutes. If that peak goes over the contracted power, the excess is charged at a penalty rate. That's why it pays not to switch big equipment on at the same time."
+            ) }}
+          </p>
+        </details>
+
         <!-- Estimacion: para ver el peso del cargo por potencia (US36) -->
         <form
           class="mt-5 space-y-3 border-t border-slate-100 pt-4 dark:border-navy-800"
@@ -215,6 +249,12 @@ function onEstimar() {
             {{ t("Calcular", "Calculate") }}
           </UiButton>
         </form>
+        <p
+          v-if="aviso"
+          class="mt-2 text-xs text-rose-600 dark:text-rose-400"
+        >
+          {{ aviso }}
+        </p>
 
         <div
           v-if="estimacion"

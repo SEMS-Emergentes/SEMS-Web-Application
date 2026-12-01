@@ -10,9 +10,15 @@ function str(...vals) {
   for (const v of vals) if (typeof v === "string" && v) return v;
   return "";
 }
-function normSeverity(s) {
+// Las alertas de demanda llegan como CRITICAL/WARNING/INFO y el resto como
+// HIGH/MEDIUM/LOW. Antes todo lo que no era de la segunda escala caia en
+// MEDIUM, y un exceso de potencia se veia igual que un aviso preventivo.
+const SEVERIDAD_EQUIVALENTE = { CRITICAL: "HIGH", WARNING: "MEDIUM", INFO: "LOW" };
+
+export function normSeverity(s) {
   const u = String(s ?? "").toUpperCase();
-  return u === "HIGH" || u === "MEDIUM" || u === "LOW" ? u : "MEDIUM";
+  if (u === "HIGH" || u === "MEDIUM" || u === "LOW") return u;
+  return SEVERIDAD_EQUIVALENTE[u] ?? "MEDIUM";
 }
 function normStatus(s) {
   switch (String(s ?? "").toLowerCase()) {

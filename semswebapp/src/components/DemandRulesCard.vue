@@ -9,6 +9,8 @@ import UiBadge from "./ui/UiBadge.vue";
 import UiButton from "./ui/UiButton.vue";
 import UiLoading from "./ui/UiLoading.vue";
 import UiErrorState from "./ui/UiErrorState.vue";
+import SeverityBadge from "./ui/SeverityBadge.vue";
+import { normSeverity } from "@/services/alerts.service";
 import { listDemandRules, createDemandRule, evaluateDemand } from "@/services/demand.service";
 import { getMyOrganization, listSites } from "@/services/organizations.service";
 import { useLangStore } from "@/stores/lang";
@@ -89,6 +91,12 @@ const evaluar = useMutation({
   onSuccess: (resultado) => {
     avisos.value = resultado;
     error.value = "";
+    // Cada aviso queda guardado como alerta: sin esto la bandeja y el contador
+    // seguian sin mostrarlo hasta recargar la pagina.
+    if (resultado?.length) {
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+      qc.invalidateQueries({ queryKey: ["alerts-unread"] });
+    }
   },
   onError: () => {
     error.value = t("No se pudo evaluar la demanda.", "Couldn't evaluate the demand.");
@@ -114,9 +122,6 @@ function onEvaluar() {
   evaluar.mutate();
 }
 
-// El backend devuelve la severidad en mayusculas (WARNING, CRITICAL).
-const SEVERIDAD = { critical: "rose", warning: "amber", info: "slate" };
-const colorDeSeveridad = (s) => SEVERIDAD[String(s ?? "").toLowerCase()] ?? "slate";
 </script>
 
 <template>
@@ -300,9 +305,7 @@ const colorDeSeveridad = (s) => SEVERIDAD[String(s ?? "").toLowerCase()] ?? "sla
                 <p class="font-semibold text-slate-900 dark:text-white">
                   {{ a.title }}
                 </p>
-                <UiBadge :color="colorDeSeveridad(a.severity)">
-                  {{ a.severity }}
-                </UiBadge>
+                <SeverityBadge :severity="normSeverity(a.severity)" />
               </div>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {{ a.message }}

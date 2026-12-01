@@ -10,6 +10,7 @@ import UiLoading from "./ui/UiLoading.vue";
 import UiErrorState from "./ui/UiErrorState.vue";
 import QrScannerModal from "./QrScannerModal.vue";
 import MeterCredentialModal from "./MeterCredentialModal.vue";
+import MeterLatestReading from "./MeterLatestReading.vue";
 import {
   getMeters,
   linkMeter,
@@ -108,6 +109,20 @@ function ultimoContacto(m) {
   return `${t("Último contacto", "Last contact")}: ${fecha}`;
 }
 
+// Un medidor vinculado no esta necesariamente en linea: el estado "active" solo
+// dice que no se dio de baja. En linea es haber hablado con el servidor hace
+// poco; antes uno recien dado de alta, sin un solo dato, salia "En linea".
+const MINUTOS_EN_LINEA = 30;
+
+function estadoDe(m) {
+  if (!m.active) return { color: "slate", punto: "bg-slate-400", texto: t("Dado de baja", "Inactive") };
+  if (!m.lastSeenAt) return { color: "amber", punto: "bg-amber-500", texto: t("Sin datos aún", "No data yet") };
+  const minutos = (Date.now() - new Date(m.lastSeenAt).getTime()) / 60_000;
+  return minutos <= MINUTOS_EN_LINEA
+    ? { color: "green", punto: "bg-emerald-500 animate-pulse-soft", texto: t("En línea", "Online") }
+    : { color: "slate", punto: "bg-slate-400", texto: t("Desconectado", "Offline") };
+}
+
 /** Texto de ubicacion de un medidor: local y, si la tiene, zona. */
 function ubicacion(m) {
   const local = nombrePorId.value.get(m.siteId);
@@ -131,11 +146,18 @@ const link = useMutation({
     // en marcha sean un solo paso, que es como lo vive quien instala.
     credencialPara.value = medidor;
   },
-  onError: () => {
-    error.value = t(
-      "No se pudo vincular el medidor. Revisa el código de serie.",
-      "Couldn't link the meter. Check the serial code."
-    );
+  onError: (e) => {
+    // Un serial repetido no es un serial mal escrito: decirle que lo revise lo
+    // mandaba a buscar un error que no habia.
+    error.value = e?.response?.status === 409
+      ? t(
+        "Ese medidor ya está vinculado. Búscalo en la lista o desvincúlalo primero.",
+        "That meter is already linked. Find it in the list or unlink it first."
+      )
+      : t(
+        "No se pudo vincular el medidor. Revisa el código de serie.",
+        "Couldn't link the meter. Check the serial code."
+      );
   },
 });
 
@@ -234,9 +256,9 @@ function confirmUnlink(meterId) {
       <li
         v-for="m in meters"
         :key="m.meterId"
-        class="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3 dark:border-navy-800"
+        class="flex flex-col gap-3 rounded-lg border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-navy-800"
       >
-        <div class="flex min-w-0 items-center gap-3">
+        <div class="flex min-w-0 flex-1 items-center gap-3">
           <span
             class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300"
           >
@@ -246,6 +268,7 @@ function confirmUnlink(meterId) {
             <p class="truncate font-semibold text-slate-900 dark:text-white">
               {{ m.name }}
             </p>
+            <MeterLatestReading :meter-id="m.meterId" />
             <p class="text-xs text-slate-400">
               {{ ultimoContacto(m) }}
             </p>
@@ -265,7 +288,7 @@ function confirmUnlink(meterId) {
             </p>
           </div>
         </div>
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
           <!-- Traslado de zona: solo entre zonas del local del medidor. -->
           <select
             v-if="m.siteId && m.siteId === siteId"
@@ -286,14 +309,9 @@ function confirmUnlink(meterId) {
               {{ z.name }}
             </option>
           </select>
-          <UiBadge :color="m.active ? 'green' : 'slate'">
-            <span
-              :class="[
-                'h-1.5 w-1.5 rounded-full',
-                m.active ? 'bg-emerald-500 animate-pulse-soft' : 'bg-slate-400',
-              ]"
-            />
-            {{ m.active ? t("En línea", "Online") : t("Desconectado", "Offline") }}
+          <UiBadge :color="estadoDe(m).color">
+            <span :class="['h-1.5 w-1.5 rounded-full', estadoDe(m).punto]" />
+            {{ estadoDe(m).texto }}
           </UiBadge>
           <button
             type="button"

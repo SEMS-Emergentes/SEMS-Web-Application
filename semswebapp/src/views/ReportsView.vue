@@ -171,10 +171,12 @@ function download() {
           </div>
           <div class="rounded-lg border border-slate-100 p-4 dark:border-navy-800">
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              {{ t("Dispositivos", "Devices") }}
+              {{ t("Dispositivos activos", "Active devices") }}
             </p>
+            <!-- El mismo conteo que el Resumen y el PDF: antes contaba solo los
+                 equipos con consumo atribuido y daba 0 con uno activo. -->
             <p class="mt-1 font-display text-xl font-extrabold text-slate-900 dark:text-white">
-              {{ consumption?.length ?? 0 }}
+              {{ summary?.activeDevices ?? 0 }}
             </p>
           </div>
         </div>

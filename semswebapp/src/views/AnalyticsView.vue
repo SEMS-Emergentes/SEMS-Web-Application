@@ -20,6 +20,8 @@ import {
   getBillPrediction,
   getRankings,
 } from "@/services/analytics.service";
+import { aggregateByDay, getDeviceConsumption, getReadingsRaw } from "@/services/energy.service";
+import { summarize, SUMMARY_DAYS } from "@/services/dashboard.service";
 import { soles, kwh as fmtKwh, pct } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
@@ -67,6 +69,33 @@ const { data: prediction } = useQuery({
   queryFn: () => getBillPrediction(user.value.id),
   enabled,
 });
+
+// Si el backend aun no calculo su proyeccion, se usa la misma estimacion que el
+// Resumen y el PDF de Reportes. Antes esta pantalla decia que no se podia
+// proyectar mientras el PDF, con los mismos datos, daba un monto.
+const { data: rawReadings } = useQuery({
+  queryKey: computed(() => ["readings-raw", user.value?.id]),
+  queryFn: () => getReadingsRaw(user.value.id),
+  enabled,
+});
+
+const datosBase = computed(() =>
+  rawReadings.value !== undefined && devices.value !== undefined
+    ? { readings: rawReadings.value, devices: devices.value }
+    : null
+);
+
+const { data: consumption } = useQuery({
+  queryKey: computed(() => ["consumption", user.value?.id]),
+  queryFn: () => getDeviceConsumption(user.value.id, datosBase.value),
+  enabled: computed(() => enabled.value && datosBase.value !== null),
+});
+
+const estimacionLocal = computed(() => summarize({
+  consumption: consumption.value ?? [],
+  readings: aggregateByDay(rawReadings.value ?? [], SUMMARY_DAYS),
+  devices: devices.value ?? [],
+}).projectedCost);
 
 const { data: rankings, isLoading: loadingRankings, isError: errorRankings } = useQuery({
   queryKey: computed(() => ["rankings", user.value?.id]),
@@ -125,10 +154,21 @@ function isApplying(id) {
                 {{ t("Proyección de tu factura", "Your bill forecast") }}
               </p>
               <p class="font-display text-3xl font-extrabold">
-                {{ prediction ? soles(prediction.projectedCost) : "—" }}
+                {{ prediction
+                  ? soles(prediction.projectedCost)
+                  : estimacionLocal !== null ? soles(estimacionLocal) : "—" }}
               </p>
               <p
-                v-if="!prediction"
+                v-if="!prediction && estimacionLocal !== null"
+                class="text-xs text-blue-100/80"
+              >
+                {{ t(
+                  "Estimación según el gasto medido en los días con lectura.",
+                  "Estimate based on the spend measured on days with readings.",
+                ) }}
+              </p>
+              <p
+                v-else-if="!prediction"
                 class="text-xs text-blue-100/80"
               >
                 {{ t(
