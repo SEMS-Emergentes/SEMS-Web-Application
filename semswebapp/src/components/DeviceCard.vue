@@ -17,12 +17,14 @@ defineEmits(["edit", "delete"]);
 
 const { t } = useLangStore();
 
-const STATUS_COLOR = { ACTIVE: "green", INACTIVE: "slate", MAINTENANCE: "amber" };
+// Los estados son los del backend (ACTIVE, INACTIVE, DISCONNECTED). Antes se
+// esperaba un MAINTENANCE que no existe, y un equipo sin senal salia "Inactivo".
+const STATUS_COLOR = { ACTIVE: "green", INACTIVE: "slate", DISCONNECTED: "amber" };
 
 const statusLabel = computed(() => ({
   ACTIVE: t("Activo", "Active"),
   INACTIVE: t("Inactivo", "Inactive"),
-  MAINTENANCE: t("Mantenimiento", "Maintenance"),
+  DISCONNECTED: t("Sin señal", "No signal"),
 }));
 
 const confirming = ref(false);
