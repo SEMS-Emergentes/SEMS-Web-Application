@@ -349,6 +349,7 @@ function colorAt(i) {
         <ConsumptionChart
           v-else
           :data="chartReadings"
+          :days="CHART_DAYS"
           metric="kwh"
         />
       </UiCard>

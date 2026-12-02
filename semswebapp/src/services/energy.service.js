@@ -112,7 +112,10 @@ export async function getDeviceConsumption(userId, cargado = {}) {
   } catch {
     agg = [];
   }
-  agg = agg.filter((c) => exists(c.device_id));
+  // El backend agrega tambien el consumo que no es de ningun equipo, sin
+  // device_id. En una cuenta sin equipos salia como una fila sin nombre en
+  // "Por dispositivo"; ese consumo es del local y no entra en el desglose.
+  agg = agg.filter((c) => c.device_id && exists(c.device_id));
   if (agg.length > 0) {
     const total = agg.reduce((s, c) => s + (c.total_kwh ?? 0), 0) || 1;
     return agg.map((c) => ({
