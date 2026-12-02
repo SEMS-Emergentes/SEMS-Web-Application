@@ -28,7 +28,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 import { soles, kwh as fmtKwh } from "@/lib/format";
 
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, canManage } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 
 const metric = ref("kwh");
@@ -40,14 +40,14 @@ const enabled = computed(() => Boolean(user.value));
 // totales, la comparacion de periodos y el desglose por equipo. Antes cada uno
 // las pedia por su cuenta y el mismo GET salia cuatro veces por carga.
 const { data: rawReadings, isLoading: loadingReadings, isError: errorReadings } = useQuery({
-  queryKey: computed(() => ["readings-raw", user.value?.id]),
-  queryFn: () => getReadingsRaw(user.value.id),
+  queryKey: computed(() => ["readings-raw", dataUserId.value]),
+  queryFn: () => getReadingsRaw(dataUserId.value),
   enabled,
 });
 
 const { data: devices } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
   enabled,
 });
 
@@ -58,8 +58,8 @@ const datosBase = computed(() =>
 );
 
 const { data: consumption, isLoading: loadingConsumption, isError: errorConsumption } = useQuery({
-  queryKey: computed(() => ["consumption", user.value?.id]),
-  queryFn: () => getDeviceConsumption(user.value.id, datosBase.value),
+  queryKey: computed(() => ["consumption", dataUserId.value]),
+  queryFn: () => getDeviceConsumption(dataUserId.value, datosBase.value),
   enabled: computed(() => Boolean(user.value) && datosBase.value !== null),
 });
 
@@ -76,13 +76,18 @@ const comparison = computed(() => {
   const corte = ahora - days.value * 86_400_000;
   const inicio = ahora - 2 * days.value * 86_400_000;
   let actualKwh = 0, anteriorKwh = 0, actualCoste = 0, anteriorCoste = 0;
+  const diasAnteriores = new Set();
   for (const r of rawReadings.value ?? []) {
     const t = new Date(r.timestamp).getTime();
     if (Number.isNaN(t) || t < inicio || t > ahora) continue;
     const kwh = r.energy_kwh ?? 0;
     const coste = r.estimated_cost ?? 0;
     if (t >= corte) { actualKwh += kwh; actualCoste += coste; }
-    else { anteriorKwh += kwh; anteriorCoste += coste; }
+    else {
+      anteriorKwh += kwh;
+      anteriorCoste += coste;
+      diasAnteriores.add(new Date(t).toLocaleDateString("en-CA", { timeZone: "America/Lima" }));
+    }
   }
   const deltaPct = anteriorKwh > 0 ? ((actualKwh - anteriorKwh) / anteriorKwh) * 100 : 0;
   return {
@@ -91,6 +96,7 @@ const comparison = computed(() => {
     currentCost: +actualCoste.toFixed(2),
     previousCost: +anteriorCoste.toFixed(2),
     deltaPct: +deltaPct.toFixed(1),
+    previousDays: diasAnteriores.size,
   };
 });
 const loadingComparison = loadingReadings;
@@ -114,6 +120,10 @@ const trend = computed(() => {
   // Sin consumo en el periodo anterior no hay base: un 0% contra nada decia
   // "se mantuvo igual" aunque el consumo hubiera pasado de 0 a varios kWh.
   if ((comparison.value?.previousKwh ?? 0) <= 0) return "nobase";
+  // Una cuenta con dos semanas de datos tenia una sola lectura suelta en el
+  // periodo anterior y la tarjeta decia "Subiste 18 000 %". Sin al menos la
+  // mitad de los dias medidos no hay periodo con que comparar.
+  if ((comparison.value?.previousDays ?? 0) < Math.ceil(days.value / 2)) return "nobase";
   const delta = comparison.value?.deltaPct ?? 0;
   if (delta === 0) return "flat";
   return delta > 0 ? "up" : "down";
@@ -130,8 +140,8 @@ const trendMessage = computed(() => {
   const abs = Math.abs(comparison.value?.deltaPct ?? 0);
   if (trend.value === "nobase") {
     return t(
-      "Aún no hay consumo del periodo anterior para comparar.",
-      "There's no usage from the previous period to compare yet."
+      "Aún no hay suficiente consumo del periodo anterior para comparar.",
+      "There's not enough usage from the previous period to compare yet."
     );
   }
   if (trend.value === "flat") return t("Tu consumo se mantuvo igual.", "Your usage stayed the same.");
@@ -142,7 +152,7 @@ const trendMessage = computed(() => {
 });
 
 // Las metas las edita GoalsCard; aqui solo se leen para marcar quien se pasa.
-const goals = computed(() => getGoals(user.value?.id ?? "anon"));
+const goals = computed(() => getGoals(dataUserId.value ?? "anon"));
 
 function goalFor(deviceId) {
   return goals.value.perDevice[deviceId] ?? 0;
@@ -166,26 +176,27 @@ function isOverGoal(d) {
 
     <MetersManager
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
+      :readonly="!canManage"
     />
 
     <!-- Detras de los medidores porque toda lectura sale de uno, y delante de
          los agregados porque es lo que los alimenta. -->
     <ManualReadingCard
-      v-if="user"
-      :user-id="user.id"
+      v-if="user && canManage"
+      :user-id="dataUserId"
     />
 
     <!-- Va pegada a los medidores y antes de los agregados: es la unica lectura
          viva de la pantalla y se lee junto al medidor del que sale. -->
     <CurrentUsageCard
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
     />
 
     <ZoneConsumptionCard
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
     />
 
     <!-- Totales del periodo -->
@@ -296,6 +307,7 @@ function isOverGoal(d) {
       <ConsumptionChart
         v-else
         :data="readings"
+        :days="days"
         :metric="metric"
       />
     </UiCard>
@@ -303,13 +315,13 @@ function isOverGoal(d) {
     <!-- Resumenes por semana y mes (RF-MON-06) -->
     <PeriodSummaryCard
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
       :readings="rawReadings ?? null"
     />
 
     <GoalsCard
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
       :consumption="consumption ?? []"
     />
 

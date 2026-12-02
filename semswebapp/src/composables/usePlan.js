@@ -14,11 +14,11 @@ import { tierFromName } from "@/lib/plan";
  * @returns {import("vue").ComputedRef<import("@/lib/plan").PlanTier>}
  */
 export function usePlanTier() {
-  const { user } = storeToRefs(useAuthStore());
+  const { user, dataUserId } = storeToRefs(useAuthStore());
 
   const { data } = useQuery({
-    queryKey: computed(() => ["subscription", user.value?.id]),
-    queryFn: () => getMySubscription(user.value.id),
+    queryKey: computed(() => ["subscription", dataUserId.value]),
+    queryFn: () => getMySubscription(dataUserId.value),
     enabled: computed(() => Boolean(user.value)),
   });
 
@@ -41,11 +41,11 @@ export function usePlanTier() {
  * @returns {import("vue").ComputedRef<number>}
  */
 export function usePlanDeviceLimit() {
-  const { user } = storeToRefs(useAuthStore());
+  const { user, dataUserId } = storeToRefs(useAuthStore());
 
   const { data: sub } = useQuery({
-    queryKey: computed(() => ["subscription", user.value?.id]),
-    queryFn: () => getMySubscription(user.value.id),
+    queryKey: computed(() => ["subscription", dataUserId.value]),
+    queryFn: () => getMySubscription(dataUserId.value),
     enabled: computed(() => Boolean(user.value)),
   });
   const { data: plans } = useQuery({ queryKey: ["plans"], queryFn: getPlans });

@@ -33,6 +33,14 @@
  */
 
 /**
+ * @typedef {object} Membership
+ * @property {Organization} organization
+ * @property {MembershipRole} role
+ * @property {string|null} siteId       local al que se limita un SUPERVISOR
+ * @property {string} ownerUserId       titular de los datos de la organizacion
+ */
+
+/**
  * @typedef {object} Site
  * @property {string} siteId
  * @property {string} organizationId
@@ -87,7 +95,7 @@
 
 // --------------------------------------------------------------- dispositivos
 
-/** @typedef {"ACTIVE" | "INACTIVE" | "MAINTENANCE"} DeviceStatus */
+/** @typedef {"ACTIVE" | "INACTIVE" | "DISCONNECTED" | "REMOVED"} DeviceStatus */
 
 /**
  * @typedef {object} Device
@@ -184,6 +192,8 @@
  * @typedef {object} BillPrediction
  * @property {number} projectedCost  soles
  * @property {number} projectedKwh
+ * @property {number} energyCost  soles
+ * @property {number} powerCost  soles, cargo por potencia contratada
  * @property {number} confidence  0..1
  * @property {string} closingDate
  */

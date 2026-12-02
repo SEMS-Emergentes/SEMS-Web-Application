@@ -15,6 +15,10 @@ import { useLangStore } from "@/stores/lang";
 const props = defineProps({
   data: { type: Array, required: true },
   metric: { type: String, default: "kwh" }, // kwh | cost
+  // Dias que abarca el grafico. Las lecturas solo traen los dias con consumo,
+  // y sin rellenar el resto "ultimos 14 dias" se dibujaba con un solo punto
+  // invisible, o unia dos dias separados por una semana como si fueran seguidos.
+  days: { type: Number, default: 0 },
 });
 
 const { theme } = storeToRefs(useThemeStore());
@@ -30,15 +34,30 @@ function formatDate(iso) {
   return date.toLocaleDateString("es-PE", { day: "2-digit", month: "short" });
 }
 
+// Las fechas vienen en UTC (como las agrupa aggregateByDay), asi que los dias
+// que faltan se generan con el mismo criterio.
+const serie = computed(() => {
+  if (!props.days) return props.data;
+  const porDia = new Map(props.data.map((r) => [r.date, r]));
+  return Array.from({ length: props.days }, (_, i) => {
+    const fecha = new Date(Date.now() - (props.days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+    return porDia.get(fecha) ?? { date: fecha, kwh: 0, cost: 0 };
+  });
+});
+
+const conDatos = computed(() => serie.value.filter((r) => r[props.metric] > 0).length);
+
 const chartData = computed(() => ({
-  labels: props.data.map((r) => formatDate(r.date)),
+  labels: serie.value.map((r) => formatDate(r.date)),
   datasets: [
     {
-      data: props.data.map((r) => r[props.metric]),
+      data: serie.value.map((r) => r[props.metric]),
       borderColor: "#2563eb",
       borderWidth: 2.5,
       tension: 0.4,
-      pointRadius: 0,
+      // Con pocos dias medidos la linea sola no deja ver cuales son.
+      pointRadius: serie.value.map((r) => (conDatos.value <= 3 && r[props.metric] > 0 ? 3 : 0)),
+      pointBackgroundColor: "#2563eb",
       pointHoverRadius: 4,
       pointHoverBackgroundColor: "#2563eb",
       fill: true,
@@ -87,6 +106,9 @@ const chartOptions = computed(() => ({
       ticks: { color: axisColor.value, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 24 },
     },
     y: {
+      // Un consumo no baja de cero: sin esto el eje se ajustaba al unico valor
+      // y mostraba una escala de 3.95 a 4.45 que exageraba cualquier cambio.
+      beginAtZero: true,
       grid: { color: gridColor.value, drawTicks: false },
       border: { display: false },
       ticks: { color: axisColor.value, font: { size: 11 }, padding: 8 },

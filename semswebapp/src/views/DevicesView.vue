@@ -18,7 +18,7 @@ import { usePlanTier, usePlanDeviceLimit } from "@/composables/usePlan";
 import { TIER_LABEL } from "@/lib/plan";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, canManage, isOwner } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 const tier = usePlanTier();
 const limit = usePlanDeviceLimit();
@@ -27,15 +27,15 @@ const addOpen = ref(false);
 const editing = ref(null);
 
 const { data: devices, isLoading, isError } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value?.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
 });
 
 // El alta de dispositivo necesita el local al que pertenece, asi que la lista
 // se carga aqui y se pasa al formulario. Las zonas solo del local elegido.
 const { data: org } = useQuery({
-  queryKey: computed(() => ["organization", user.value?.id]),
-  queryFn: () => getMyOrganization(user.value?.id),
+  queryKey: computed(() => ["organization", dataUserId.value]),
+  queryFn: () => getMyOrganization(dataUserId.value),
   enabled: computed(() => Boolean(user.value)),
 });
 
@@ -53,6 +53,32 @@ const { data: zones } = useQuery({
   enabled: computed(() => Boolean(selectedSiteId.value)),
 });
 
+const errorEquipo = ref("");
+
+// El backend responde en ingles; aqui se traduce lo que el usuario puede
+// resolver por su cuenta y se nombra el plan con el mismo nombre que en
+// Suscripcion.
+function motivoDelRechazo(e) {
+  const texto = e?.response?.data?.message ?? "";
+  const cupo = texto.match(/the (\w+) plan includes (\d+) device/);
+  if (e?.response?.status === 409 && cupo) {
+    return t(
+      `Tu plan ${cupo[1]} incluye ${cupo[2]} equipos por local y este local ya los tiene. Para agregar más, pasa a Business (50 por local) o Enterprise (ilimitados).`,
+      `Your ${cupo[1]} plan includes ${cupo[2]} devices per site and this site is full. To add more, move to Business (50 per site) or Enterprise (unlimited).`
+    );
+  }
+  if (e?.response?.status === 409 && /external_device_code/.test(texto)) {
+    return t(
+      "Ya existe un equipo con ese código. Usa otro código o edita el equipo existente.",
+      "A device with that code already exists. Use another code or edit the existing device."
+    );
+  }
+  if (e?.response?.status === 409 && /not active/.test(texto)) {
+    return t("Ese local está archivado: elige otro.", "That site is archived: pick another one.");
+  }
+  return t("No se pudo guardar el equipo. Revisa los datos e inténtalo de nuevo.", "Couldn't save the device. Check the details and try again.");
+}
+
 const create = useMutation({
   mutationFn: async ({ payload, extras }) => {
     const device = await createDevice(payload);
@@ -60,13 +86,22 @@ const create = useMutation({
     saveDeviceExtras(device.deviceId, extras);
     return device;
   },
+  onMutate: () => {
+    errorEquipo.value = "";
+  },
   onSuccess: () => {
     qc.invalidateQueries({ queryKey: ["devices"] });
     addOpen.value = false;
   },
+  onError: (e) => {
+    errorEquipo.value = motivoDelRechazo(e);
+  },
 });
 
 const update = useMutation({
+  onMutate: () => {
+    errorEquipo.value = "";
+  },
   mutationFn: async ({ id, payload, extras }) => {
     saveDeviceExtras(id, extras);
     return updateDevice(id, payload);
@@ -78,6 +113,9 @@ const update = useMutation({
       qc.invalidateQueries({ queryKey: [key] })
     );
     editing.value = null;
+  },
+  onError: (e) => {
+    errorEquipo.value = motivoDelRechazo(e);
   },
 });
 
@@ -114,6 +152,7 @@ const saving = computed(() => create.isPending.value || update.isPending.value);
 function closeModal() {
   addOpen.value = false;
   editing.value = null;
+  errorEquipo.value = "";
 }
 
 function onSubmit({ payload, extras }) {
@@ -140,6 +179,7 @@ function onSubmit({ payload, extras }) {
         </p>
       </div>
       <UiButton
+        v-if="canManage"
         :disabled="atLimit"
         @click="addOpen = true"
       >
@@ -157,13 +197,15 @@ function onSubmit({ payload, extras }) {
           `Your sites reached the ${tierLabel} plan limit of ${limit} devices per site.`
         )
       }}
-      <RouterLink
-        to="/subscription"
-        class="font-semibold underline"
-      >
-        {{ t("Mejora tu plan", "Upgrade your plan") }}
-      </RouterLink>
-      {{ t(" para vincular más.", " to link more.") }}
+      <template v-if="isOwner">
+        <RouterLink
+          to="/subscription"
+          class="font-semibold underline"
+        >
+          {{ t("Mejora tu plan", "Upgrade your plan") }}
+        </RouterLink>
+        {{ t(" para vincular más.", " to link more.") }}
+      </template>
     </div>
 
     <UiLoading v-if="isLoading" />
@@ -174,8 +216,12 @@ function onSubmit({ payload, extras }) {
     >
       {{
         t(
-          'Aún no tienes dispositivos registrados. Agrega el primero con el botón "Agregar".',
-          'You have no devices yet. Add your first one with the "Add" button.'
+          canManage
+            ? 'Aún no tienes dispositivos registrados. Agrega el primero con el botón "Agregar".'
+            : "Tu organización aún no registra dispositivos.",
+          canManage
+            ? 'You have no devices yet. Add your first one with the "Add" button.'
+            : "Your organization has not registered any devices yet."
         )
       }}
     </UiCard>
@@ -187,6 +233,7 @@ function onSubmit({ payload, extras }) {
         v-for="d in devices"
         :key="d.deviceId"
         :device="d"
+        :readonly="!canManage"
         :deleting="remove.isPending.value && remove.variables.value === d.deviceId"
         @edit="editing = d"
         @delete="remove.mutate(d.deviceId)"
@@ -196,11 +243,12 @@ function onSubmit({ payload, extras }) {
     <DeviceModal
       v-if="modalOpen"
       :key="editing?.deviceId ?? 'new'"
-      :user-id="user?.id ?? ''"
+      :user-id="dataUserId ?? ''"
       :device="editing"
       :loading="saving"
       :sites="editing ? (sites ?? []) : sitiosConCupo"
       :zones="zones ?? []"
+      :error="errorEquipo"
       @close="closeModal"
       @submit="onSubmit"
       @site-change="selectedSiteId = $event"

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { refreshStore, tokenStore } from "@/lib/api";
 import * as authService from "@/services/auth.service";
+import { getMyMembership } from "@/services/organizations.service";
 
 const USER_KEY = "sems-user";
 
@@ -28,6 +29,35 @@ export const useAuthStore = defineStore("auth", () => {
   const loading = ref(false);
 
   const isAuthenticated = computed(() => Boolean(tokenStore.get()));
+
+  // Papel en la organizacion. Null mientras no se ha consultado o si la cuenta
+  // aun no tiene organizacion: en ese caso es quien va a crearla, y actua como
+  // titular.
+  const membership = ref(null);
+  const membershipLoaded = ref(false);
+
+  /**
+   * Id con el que se consultan los datos: el del titular de la organizacion.
+   * Para el titular coincide con el propio; para un miembro invitado no, y sin
+   * esto entraba a un panel vacio.
+   */
+  const dataUserId = computed(() => membership.value?.ownerUserId ?? user.value?.id ?? null);
+  const role = computed(() => membership.value?.role ?? "ORG_ADMIN");
+  const isOwner = computed(() => dataUserId.value === user.value?.id);
+  const canManage = computed(() => role.value === "ORG_ADMIN" || role.value === "SUPERVISOR");
+  const canAdminister = computed(() => role.value === "ORG_ADMIN");
+
+  async function loadMembership() {
+    if (!user.value) return;
+    try {
+      membership.value = await getMyMembership(user.value.id);
+      membershipLoaded.value = true;
+    } catch {
+      // Sin red o sin permiso se sigue como titular; las vistas mostraran su
+      // propio error si los datos tampoco cargan.
+      membershipLoaded.value = false;
+    }
+  }
 
   function persist({ token, refreshToken }, u) {
     tokenStore.set(token);
@@ -112,6 +142,8 @@ export const useAuthStore = defineStore("auth", () => {
     refreshStore.clear();
     localStorage.removeItem(USER_KEY);
     user.value = null;
+    membership.value = null;
+    membershipLoaded.value = false;
     // Redireccion dura a proposito: garantiza volver al login sin depender del
     // router y ademas limpia todo el estado en memoria (incluida la cache de
     // vue-query, que si no conservaria datos del usuario anterior).
@@ -121,6 +153,14 @@ export const useAuthStore = defineStore("auth", () => {
   return {
     user,
     loading,
+    membership,
+    membershipLoaded,
+    dataUserId,
+    role,
+    isOwner,
+    canManage,
+    canAdminister,
+    loadMembership,
     isAuthenticated,
     restore,
     login,

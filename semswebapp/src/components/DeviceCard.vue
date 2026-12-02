@@ -11,18 +11,22 @@ import { deviceTypeLabel, protocolLabel } from "@/lib/deviceTypes";
 const props = defineProps({
   device: { type: Object, required: true },
   deleting: { type: Boolean, default: false },
+  // Un OPERATOR solo consulta: el backend le rechaza editar o borrar.
+  readonly: { type: Boolean, default: false },
 });
 
 defineEmits(["edit", "delete"]);
 
 const { t } = useLangStore();
 
-const STATUS_COLOR = { ACTIVE: "green", INACTIVE: "slate", MAINTENANCE: "amber" };
+// Los estados son los del backend (ACTIVE, INACTIVE, DISCONNECTED). Antes se
+// esperaba un MAINTENANCE que no existe, y un equipo sin senal salia "Inactivo".
+const STATUS_COLOR = { ACTIVE: "green", INACTIVE: "slate", DISCONNECTED: "amber" };
 
 const statusLabel = computed(() => ({
   ACTIVE: t("Activo", "Active"),
   INACTIVE: t("Inactivo", "Inactive"),
-  MAINTENANCE: t("Mantenimiento", "Maintenance"),
+  DISCONNECTED: t("Sin señal", "No signal"),
 }));
 
 const confirming = ref(false);
@@ -43,30 +47,32 @@ const profile = computed(() => profileById(extras.value.profileId));
         <UiBadge :color="STATUS_COLOR[device.status] ?? 'slate'">
           {{ statusLabel[device.status] ?? statusLabel.INACTIVE }}
         </UiBadge>
-        <button
-          type="button"
-          :title="t('Editar dispositivo', 'Edit device')"
-          class="text-slate-300 transition-colors hover:text-blue-500 dark:text-navy-700 dark:hover:text-blue-400"
-          @click="$emit('edit')"
-        >
-          <Pencil class="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          :disabled="deleting"
-          :title="t('Eliminar dispositivo', 'Delete device')"
-          class="text-slate-300 transition-colors hover:text-rose-500 disabled:opacity-50 dark:text-navy-700 dark:hover:text-rose-400"
-          @click="confirming = true"
-        >
-          <LoaderCircle
-            v-if="deleting"
-            class="h-4 w-4 animate-spin"
-          />
-          <Trash2
-            v-else
-            class="h-4 w-4"
-          />
-        </button>
+        <template v-if="!readonly">
+          <button
+            type="button"
+            :title="t('Editar dispositivo', 'Edit device')"
+            class="text-slate-300 transition-colors hover:text-blue-500 dark:text-navy-700 dark:hover:text-blue-400"
+            @click="$emit('edit')"
+          >
+            <Pencil class="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            :disabled="deleting"
+            :title="t('Eliminar dispositivo', 'Delete device')"
+            class="text-slate-300 transition-colors hover:text-rose-500 disabled:opacity-50 dark:text-navy-700 dark:hover:text-rose-400"
+            @click="confirming = true"
+          >
+            <LoaderCircle
+              v-if="deleting"
+              class="h-4 w-4 animate-spin"
+            />
+            <Trash2
+              v-else
+              class="h-4 w-4"
+            />
+          </button>
+        </template>
       </div>
     </div>
 

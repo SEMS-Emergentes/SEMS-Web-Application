@@ -18,7 +18,7 @@ export const demoDevices = [
   { deviceId: "d-02", externalDeviceCode: "REF-002", userId: "u-001", siteId: "site-demo-01", deviceName: "Refrigeradora", deviceType: "REFRIGERATOR", brand: "LG", model: "GT29", connectionProtocol: "WIFI", status: "ACTIVE", registeredAt: "2026-06-01T10:05:00Z", updatedAt: "2026-06-01T10:05:00Z" },
   { deviceId: "d-03", externalDeviceCode: "HEAT-003", userId: "u-001", siteId: "site-demo-01", deviceName: "Terma eléctrica", deviceType: "WATER_HEATER", brand: "Bosch", model: "Tronic", connectionProtocol: "WIFI", status: "ACTIVE", registeredAt: "2026-06-01T10:10:00Z", updatedAt: "2026-06-01T10:10:00Z" },
   { deviceId: "d-04", externalDeviceCode: "TV-004", userId: "u-001", siteId: "site-demo-01", deviceName: "Televisor", deviceType: "TV", brand: "Sony", model: "Bravia", connectionProtocol: "WIFI", status: "INACTIVE", registeredAt: "2026-06-01T10:15:00Z", updatedAt: "2026-06-01T10:15:00Z" },
-  { deviceId: "d-05", externalDeviceCode: "WASH-005", userId: "u-001", siteId: "site-demo-01", deviceName: "Lavadora", deviceType: "WASHING_MACHINE", brand: "Mabe", model: "LMA", connectionProtocol: "BLUETOOTH", status: "MAINTENANCE", registeredAt: "2026-06-01T10:20:00Z", updatedAt: "2026-06-01T10:20:00Z" },
+  { deviceId: "d-05", externalDeviceCode: "WASH-005", userId: "u-001", siteId: "site-demo-01", deviceName: "Lavadora", deviceType: "WASHING_MACHINE", brand: "Mabe", model: "LMA", connectionProtocol: "BLUETOOTH", status: "DISCONNECTED", registeredAt: "2026-06-01T10:20:00Z", updatedAt: "2026-06-01T10:20:00Z" },
   { deviceId: "d-06", externalDeviceCode: "MW-006", userId: "u-001", siteId: "site-demo-01", deviceName: "Microondas", deviceType: "MICROWAVE", brand: "Panasonic", model: "NN", connectionProtocol: "WIFI", status: "ACTIVE", registeredAt: "2026-06-01T10:25:00Z", updatedAt: "2026-06-01T10:25:00Z" },
 ];
 
@@ -133,6 +133,8 @@ export const demoAnomalies = [
 export const demoBillPrediction = {
   projectedCost: 318.4,
   projectedKwh: 408,
+  energyCost: 98.4,
+  powerCost: 220,
   confidence: 0.86,
   closingDate: "fin de mes",
 };

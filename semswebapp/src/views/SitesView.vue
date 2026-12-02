@@ -23,7 +23,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, canManage, canAdminister } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 
 const uid = computed(() => user.value?.id ?? "");
@@ -380,7 +380,7 @@ watch(seleccionadoId, cancelarEdicionZona);
             </div>
           </div>
           <UiButton
-            v-if="!editandoOrg"
+            v-if="canAdminister && !editandoOrg"
             variant="outline"
             @click="abrirEdicionOrg()"
           >
@@ -466,6 +466,7 @@ watch(seleccionadoId, cancelarEdicionZona);
             {{ s.name }}
           </button>
           <UiButton
+            v-if="canAdminister"
             class="ml-auto"
             @click="modalAbierto = true"
           >
@@ -503,6 +504,7 @@ watch(seleccionadoId, cancelarEdicionZona);
                 <Check class="h-3 w-3" /> {{ t("Guardado", "Saved") }}
               </UiBadge>
               <UiButton
+                v-if="canManage"
                 variant="ghost"
                 :title="t('Archivar local', 'Archive site')"
                 :disabled="archivarLocal.isPending.value"
@@ -517,91 +519,99 @@ watch(seleccionadoId, cancelarEdicionZona);
             class="mt-4 space-y-4"
             @submit.prevent="guardarPerfil.mutate()"
           >
-            <div class="grid gap-4 sm:grid-cols-2">
-              <UiField :label="t('Nombre del local', 'Site name')">
-                <input
-                  v-model="perfil.name"
-                  required
-                  class="input-field"
-                >
-              </UiField>
-              <UiField :label="t('Distrito', 'District')">
-                <input
-                  v-model="perfil.district"
-                  class="input-field"
-                >
-              </UiField>
-              <UiField :label="t('Dirección', 'Address')">
-                <input
-                  v-model="perfil.address"
-                  class="input-field"
-                >
-              </UiField>
-              <UiField :label="t('Área (m²)', 'Floor area (m²)')">
-                <input
-                  v-model="perfil.floorAreaM2"
-                  type="number"
-                  min="0"
-                  step="1"
-                  class="input-field"
-                >
-              </UiField>
-              <UiField :label="t('Potencia contratada (kW)', 'Contracted power (kW)')">
-                <input
-                  v-model="perfil.contractedPowerKw"
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  required
-                  class="input-field"
-                >
-              </UiField>
-              <UiField :label="t('Categoría tarifaria', 'Tariff category')">
-                <select
-                  v-model="perfil.tariffCategory"
-                  required
-                  class="input-field"
-                >
-                  <option
-                    v-for="tc in TARIFFS"
-                    :key="tc"
-                    :value="tc"
-                  >
-                    {{ tc }}
-                  </option>
-                </select>
-              </UiField>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              <UiBadge v-if="seleccionado.chargesForDemand">
-                {{ t("Cobra por potencia", "Demand charge") }}
-              </UiBadge>
-            </div>
-
-            <div class="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
-              <UiToggle v-model="perfil.excludesSundaysFromPeak">
-                {{ t("Excluir domingos de la hora punta", "Exclude Sundays from peak hours") }}
-              </UiToggle>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {{ t(
-                  "Actívalo solo si tu distribuidora concedió esa exclusión. Por defecto la hora punta es de 18:00 a 23:00 todos los días.",
-                  "Turn this on only if your utility granted that exclusion. By default peak hours run 18:00–23:00 every day."
-                ) }}
-              </p>
-            </div>
-
-            <UiButton
-              type="submit"
-              class="w-full"
-              :disabled="guardarPerfil.isPending.value"
+            <!-- Un OPERATOR consulta el perfil del local; el backend no le deja
+                 guardarlo, asi que los campos quedan deshabilitados. -->
+            <fieldset
+              :disabled="!canManage"
+              class="contents"
             >
-              <LoaderCircle
-                v-if="guardarPerfil.isPending.value"
-                class="h-4 w-4 animate-spin"
-              />
-              {{ t("Guardar perfil", "Save profile") }}
-            </UiButton>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <UiField :label="t('Nombre del local', 'Site name')">
+                  <input
+                    v-model="perfil.name"
+                    required
+                    class="input-field"
+                  >
+                </UiField>
+                <UiField :label="t('Distrito', 'District')">
+                  <input
+                    v-model="perfil.district"
+                    class="input-field"
+                  >
+                </UiField>
+                <UiField :label="t('Dirección', 'Address')">
+                  <input
+                    v-model="perfil.address"
+                    class="input-field"
+                  >
+                </UiField>
+                <UiField :label="t('Área (m²)', 'Floor area (m²)')">
+                  <input
+                    v-model="perfil.floorAreaM2"
+                    type="number"
+                    min="0"
+                    step="1"
+                    class="input-field"
+                  >
+                </UiField>
+                <UiField :label="t('Potencia contratada (kW)', 'Contracted power (kW)')">
+                  <input
+                    v-model="perfil.contractedPowerKw"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    required
+                    class="input-field"
+                  >
+                </UiField>
+                <UiField :label="t('Categoría tarifaria', 'Tariff category')">
+                  <select
+                    v-model="perfil.tariffCategory"
+                    required
+                    class="input-field"
+                  >
+                    <option
+                      v-for="tc in TARIFFS"
+                      :key="tc"
+                      :value="tc"
+                    >
+                      {{ tc }}
+                    </option>
+                  </select>
+                </UiField>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <UiBadge v-if="seleccionado.chargesForDemand">
+                  {{ t("Cobra por potencia", "Demand charge") }}
+                </UiBadge>
+              </div>
+
+              <div class="rounded-lg bg-slate-50 p-3 dark:bg-navy-800/60">
+                <UiToggle v-model="perfil.excludesSundaysFromPeak">
+                  {{ t("Excluir domingos de la hora punta", "Exclude Sundays from peak hours") }}
+                </UiToggle>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {{ t(
+                    "Actívalo solo si tu distribuidora concedió esa exclusión. Por defecto la hora punta es de 18:00 a 23:00 todos los días.",
+                    "Turn this on only if your utility granted that exclusion. By default peak hours run 18:00–23:00 every day."
+                  ) }}
+                </p>
+              </div>
+
+              <UiButton
+                v-if="canManage"
+                type="submit"
+                class="w-full"
+                :disabled="guardarPerfil.isPending.value"
+              >
+                <LoaderCircle
+                  v-if="guardarPerfil.isPending.value"
+                  class="h-4 w-4 animate-spin"
+                />
+                {{ t("Guardar perfil", "Save profile") }}
+              </UiButton>
+            </fieldset>
           </form>
         </UiCard>
 
@@ -638,6 +648,7 @@ watch(seleccionadoId, cancelarEdicionZona);
               </div>
               <div class="flex shrink-0 gap-1">
                 <UiButton
+                  v-if="canManage"
                   variant="ghost"
                   :title="t('Editar zona', 'Edit zone')"
                   :aria-label="t('Editar zona', 'Edit zone')"
@@ -646,6 +657,7 @@ watch(seleccionadoId, cancelarEdicionZona);
                   <Pencil class="h-4 w-4" />
                 </UiButton>
                 <UiButton
+                  v-if="canManage"
                   variant="ghost"
                   :title="t('Archivar zona', 'Archive zone')"
                   :aria-label="t('Archivar zona', 'Archive zone')"
@@ -658,6 +670,7 @@ watch(seleccionadoId, cancelarEdicionZona);
           </ul>
 
           <form
+            v-if="canManage"
             class="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-navy-800"
             @submit.prevent="guardarZona.mutate()"
           >
@@ -729,6 +742,7 @@ watch(seleccionadoId, cancelarEdicionZona);
       <MembersCard
         :organization-id="org.organizationId"
         :sites="sites ?? []"
+        :readonly="!canAdminister"
       />
     </template>
 

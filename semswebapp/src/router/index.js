@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { tokenStore } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth";
 import AppLayout from "@/layouts/AppLayout.vue";
 
 /**
@@ -80,10 +81,17 @@ export const router = createRouter({
 });
 
 // Guard de sesion: sin token, cualquier ruta privada manda al login.
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (to.meta.public) return true;
-  if (tokenStore.get()) return true;
-  return { name: "login", replace: true };
+  if (!tokenStore.get()) return { name: "login", replace: true };
+  // El papel y el titular se resuelven antes de pintar la vista: si no, un
+  // miembro invitado lanzaba sus consultas con su propio id, recibia 403 y
+  // veia el panel vacio hasta que llegaba la membresia.
+  const auth = useAuthStore();
+  await auth.restore();
+  if (!auth.membershipLoaded) await auth.loadMembership();
+  if (to.name === "subscription" && !auth.isOwner) return { name: "dashboard", replace: true };
+  return true;
 });
 
 export default router;
