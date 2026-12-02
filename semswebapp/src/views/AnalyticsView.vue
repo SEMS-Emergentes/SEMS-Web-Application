@@ -183,6 +183,15 @@ function isApplying(id) {
             class="text-right text-sm text-blue-100/90"
           >
             <p>{{ fmtKwh(prediction.projectedKwh) }} {{ t("estimados", "estimated") }}</p>
+            <!-- El resumen proyecta solo la energia; esta cifra suma el cargo por
+                 potencia contratada. Sin el desglose parecian dos numeros que
+                 se contradicen. -->
+            <p v-if="prediction.powerCost > 0">
+              {{ t("Energía", "Energy") }} {{ soles(prediction.energyCost) }} +
+              {{ t("potencia", "capacity") }} {{ soles(prediction.powerCost) }} +
+              {{ t("cargo fijo e IGV", "fixed charge and VAT") }}
+              {{ soles(prediction.projectedCost - prediction.energyCost - prediction.powerCost) }}
+            </p>
             <p>
               {{ t("Confianza", "Confidence") }} {{ pct(prediction.confidence * 100) }} ·
               {{ t("al", "to") }} {{ prediction.closingDate }}
@@ -191,7 +200,10 @@ function isApplying(id) {
         </div>
       </UiCard>
 
-      <div class="grid gap-6 lg:grid-cols-2">
+      <!-- min-w-0 en los hijos: un item de grid no se encoge por debajo de su
+           contenido, y la tabla de comparacion empujaba la pagina 6px fuera
+           de la pantalla en un telefono. -->
+      <div class="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <!-- Recomendaciones -->
         <UiCard>
           <UiCardTitle>{{ t("Recomendaciones", "Recommendations") }}</UiCardTitle>

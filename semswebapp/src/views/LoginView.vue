@@ -12,6 +12,8 @@ import { DEMO_MODE } from "@/lib/api";
 import { leerEleccion, recordarEleccion, tomarEleccion, destinoTrasEntrar } from "@/lib/landingChoice";
 import { LANDING_URL } from "@/lib/links";
 
+const googleDisponible = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+
 const route = useRoute();
 const router = useRouter();
 // Quien ya tiene cuenta y llega desde un plan de la Landing Page tambien debe
@@ -107,8 +109,13 @@ async function onGoogle(idToken) {
         {{ t("Iniciar sesión", "Sign in") }}
       </button>
 
-      <div class="relative py-1 text-center">
-        <span class="relative z-10 bg-white px-3 text-xs text-slate-400 dark:bg-navy-950">
+      <!-- Sin client ID de Google el boton no se pinta y el separador quedaba
+           anunciando una alternativa que no existe. -->
+      <div
+        v-if="googleDisponible"
+        class="relative py-1 text-center"
+      >
+        <span class="relative z-10 bg-slate-50 px-3 text-xs text-slate-400 dark:bg-navy-950">
           {{ t("o continúa con", "or continue with") }}
         </span>
         <div class="absolute inset-x-0 top-1/2 h-px bg-slate-200 dark:bg-navy-800" />
