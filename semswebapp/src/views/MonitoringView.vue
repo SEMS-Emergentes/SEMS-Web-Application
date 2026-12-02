@@ -296,6 +296,7 @@ function isOverGoal(d) {
       <ConsumptionChart
         v-else
         :data="readings"
+        :days="days"
         :metric="metric"
       />
     </UiCard>
