@@ -89,6 +89,17 @@ export async function getAnomalies(userId, cargado = {}) {
   });
 }
 
+/**
+ * El cierre del periodo llega como 23:59 de Lima en UTC, que ya es el dia
+ * siguiente: cortar el texto mostraba "al 2027-01-01" para el recibo de
+ * diciembre.
+ */
+function fechaEnLima(instante) {
+  const fecha = new Date(str(instante));
+  if (Number.isNaN(fecha.getTime())) return "";
+  return fecha.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+}
+
 /** @returns {Promise<import("../types").BillPrediction | null>} */
 export async function getBillPrediction(userId) {
   if (DEMO_MODE) {
@@ -105,8 +116,10 @@ export async function getBillPrediction(userId) {
   return {
     projectedCost: num(p.estimated_amount),
     projectedKwh: num(p.estimated_kwh),
+    energyCost: num(p.energy_cost),
+    powerCost: num(p.power_cost),
     confidence,
-    closingDate: str(p.period_end).slice(0, 10) || "fin de mes",
+    closingDate: fechaEnLima(p.period_end) || "fin de mes",
   };
 }
 

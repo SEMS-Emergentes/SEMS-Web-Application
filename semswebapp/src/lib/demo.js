@@ -133,6 +133,8 @@ export const demoAnomalies = [
 export const demoBillPrediction = {
   projectedCost: 318.4,
   projectedKwh: 408,
+  energyCost: 98.4,
+  powerCost: 220,
   confidence: 0.86,
   closingDate: "fin de mes",
 };

@@ -184,6 +184,8 @@
  * @typedef {object} BillPrediction
  * @property {number} projectedCost  soles
  * @property {number} projectedKwh
+ * @property {number} energyCost  soles
+ * @property {number} powerCost  soles, cargo por potencia contratada
  * @property {number} confidence  0..1
  * @property {string} closingDate
  */

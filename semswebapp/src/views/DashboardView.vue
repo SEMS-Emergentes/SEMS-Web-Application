@@ -229,7 +229,7 @@ const ahorroAyuda = computed(() => t(
 const proyeccionPie = computed(() =>
   summary.value.projectedCost === null
     ? t("Sin lecturas todavía", "No readings yet")
-    : `${t("Proyección", "Forecast")}: ${soles(summary.value.projectedCost)}`
+    : `${t("Proyección de energía", "Energy forecast")}: ${soles(summary.value.projectedCost)}`
 );
 
 function colorAt(i) {
