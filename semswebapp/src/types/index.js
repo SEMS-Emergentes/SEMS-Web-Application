@@ -87,7 +87,7 @@
 
 // --------------------------------------------------------------- dispositivos
 
-/** @typedef {"ACTIVE" | "INACTIVE" | "MAINTENANCE"} DeviceStatus */
+/** @typedef {"ACTIVE" | "INACTIVE" | "DISCONNECTED" | "REMOVED"} DeviceStatus */
 
 /**
  * @typedef {object} Device

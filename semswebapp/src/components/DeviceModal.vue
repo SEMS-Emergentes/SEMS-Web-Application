@@ -19,6 +19,9 @@ const props = defineProps({
   // opcional, porque al abrir un local puede que aun no esten definidas.
   sites: { type: Array, default: () => [] },
   zones: { type: Array, default: () => [] },
+  // Motivo por el que el servidor rechazo el guardado. Sin esto el modal se
+  // quedaba abierto sin explicar por que no se creaba el equipo.
+  error: { type: String, default: "" },
 });
 
 const emit = defineEmits(["close", "submit", "site-change"]);
@@ -98,7 +101,7 @@ function profileLabel(p) {
         <input
           v-model="form.deviceName"
           required
-          :placeholder="t('Ej: Medidor cocina', 'e.g. Kitchen meter')"
+          :placeholder="t('Ej: Refrigeradora de bebidas', 'e.g. Beverage fridge')"
           class="input-field"
         >
       </UiField>
@@ -192,7 +195,7 @@ function profileLabel(p) {
           <input
             v-model="form.brand"
             required
-            placeholder="Ej: Itron"
+            placeholder="Ej: LG"
             class="input-field"
           >
         </UiField>
@@ -200,7 +203,7 @@ function profileLabel(p) {
           <input
             v-model="form.model"
             required
-            placeholder="Ej: EM100"
+            placeholder="Ej: Dual Inverter"
             class="input-field"
           >
         </UiField>
@@ -210,7 +213,7 @@ function profileLabel(p) {
         <input
           v-model="form.externalDeviceCode"
           required
-          placeholder="Ej: MED-001"
+          placeholder="Ej: EQ-001"
           class="input-field"
         >
       </UiField>
@@ -238,6 +241,12 @@ function profileLabel(p) {
         </select>
       </UiField>
 
+      <p
+        v-if="error"
+        class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+      >
+        {{ error }}
+      </p>
       <div class="flex justify-end gap-2 pt-2">
         <UiButton
           variant="outline"
