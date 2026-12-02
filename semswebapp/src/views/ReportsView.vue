@@ -26,7 +26,7 @@ import { useLangStore } from "@/stores/lang";
 import { usePlanTier } from "@/composables/usePlan";
 import { hasTier } from "@/lib/plan";
 
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId } = storeToRefs(useAuthStore());
 const langStore = useLangStore();
 const { lang } = storeToRefs(langStore);
 const { t } = langStore;
@@ -42,20 +42,20 @@ const enabled = computed(() => Boolean(user.value) && allowed.value);
 // Una sola carga de lecturas y de equipos para toda la pantalla: el resumen,
 // el desglose y los totales salen de los mismos datos.
 const { data: rawReadings, isLoading: loadingReadings, isError: errorReadings } = useQuery({
-  queryKey: computed(() => ["readings-raw", user.value?.id]),
-  queryFn: () => getReadingsRaw(user.value.id),
+  queryKey: computed(() => ["readings-raw", dataUserId.value]),
+  queryFn: () => getReadingsRaw(dataUserId.value),
   enabled,
 });
 
 const { data: devices } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
   enabled,
 });
 
 const { data: unreadAlerts } = useQuery({
-  queryKey: computed(() => ["alerts-unread", user.value?.id]),
-  queryFn: () => getUnreadAlertCount(user.value.id),
+  queryKey: computed(() => ["alerts-unread", dataUserId.value]),
+  queryFn: () => getUnreadAlertCount(dataUserId.value),
   enabled,
 });
 
@@ -66,8 +66,8 @@ const datosBase = computed(() =>
 );
 
 const { data: consumption, isLoading: loadingConsumption, isError: errorConsumption } = useQuery({
-  queryKey: computed(() => ["consumption", user.value?.id]),
-  queryFn: () => getDeviceConsumption(user.value.id, datosBase.value),
+  queryKey: computed(() => ["consumption", dataUserId.value]),
+  queryFn: () => getDeviceConsumption(dataUserId.value, datosBase.value),
   enabled: computed(() => Boolean(user.value) && datosBase.value !== null),
 });
 
@@ -213,7 +213,7 @@ function download() {
          lectura que explica el recibo, junto al resto de los informes. -->
     <TariffCard
       v-if="user"
-      :user-id="user.id"
+      :user-id="dataUserId"
     />
   </div>
 </template>

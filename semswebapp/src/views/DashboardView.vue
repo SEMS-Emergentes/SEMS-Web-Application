@@ -28,7 +28,7 @@ import { soles, kwh as fmtKwh, pct } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 
 const DEVICE_COLORS = ["#2563eb", "#0ea5e9", "#6366f1", "#f59e0b", "#10b981", "#94a3b8"];
@@ -51,20 +51,20 @@ const enabled = computed(() => Boolean(user.value));
 // equipo. Antes cada uno las pedia por su cuenta y el mismo GET salia cuatro
 // veces por carga del panel.
 const { data: rawReadings, isLoading: loadingReadings, isError: errorReadings } = useQuery({
-  queryKey: computed(() => ["readings-raw", user.value?.id]),
-  queryFn: () => getReadingsRaw(user.value.id),
+  queryKey: computed(() => ["readings-raw", dataUserId.value]),
+  queryFn: () => getReadingsRaw(dataUserId.value),
   enabled,
 });
 
 const { data: devices, isLoading: loadingDevices, isError: errorDevices } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
   enabled,
 });
 
 const { data: unreadAlerts } = useQuery({
-  queryKey: computed(() => ["alerts-unread", user.value?.id]),
-  queryFn: () => getUnreadAlertCount(user.value.id),
+  queryKey: computed(() => ["alerts-unread", dataUserId.value]),
+  queryFn: () => getUnreadAlertCount(dataUserId.value),
   enabled,
 });
 
@@ -73,8 +73,8 @@ const { data: unreadAlerts } = useQuery({
 // que local se estaba mirando (H-05). Ahora se nombra y se puede cambiar; las
 // lecturas se asignan al local por su medidor y los equipos por su local.
 const { data: organization } = useQuery({
-  queryKey: computed(() => ["my-organization", user.value?.id]),
-  queryFn: () => getMyOrganization(user.value.id),
+  queryKey: computed(() => ["my-organization", dataUserId.value]),
+  queryFn: () => getMyOrganization(dataUserId.value),
   enabled,
 });
 
@@ -85,8 +85,8 @@ const { data: sites } = useQuery({
 });
 
 const { data: meters } = useQuery({
-  queryKey: computed(() => ["meters", user.value?.id]),
-  queryFn: () => getMeters(user.value.id),
+  queryKey: computed(() => ["meters", dataUserId.value]),
+  queryFn: () => getMeters(dataUserId.value),
   enabled,
 });
 
@@ -146,8 +146,8 @@ const datosBase = computed(() =>
 );
 
 const { data: consumption, isLoading: loadingConsumption, isError: errorConsumption } = useQuery({
-  queryKey: computed(() => ["consumption", user.value?.id]),
-  queryFn: () => getDeviceConsumption(user.value.id, datosBase.value),
+  queryKey: computed(() => ["consumption", dataUserId.value]),
+  queryFn: () => getDeviceConsumption(dataUserId.value, datosBase.value),
   enabled: computed(() => Boolean(user.value) && datosBase.value !== null),
 });
 
@@ -184,14 +184,14 @@ const cuentaNueva = computed(
 );
 
 const { data: recs, isLoading: loadingRecs, isError: errorRecs } = useQuery({
-  queryKey: computed(() => ["recommendations", user.value?.id]),
-  queryFn: () => getRecommendations(user.value.id),
+  queryKey: computed(() => ["recommendations", dataUserId.value]),
+  queryFn: () => getRecommendations(dataUserId.value),
   enabled,
 });
 
 const { data: anomalies, isLoading: loadingAnomalies, isError: errorAnomalies } = useQuery({
-  queryKey: computed(() => ["anomalies", user.value?.id]),
-  queryFn: () => getAnomalies(user.value.id, { devices: devices.value ?? [] }),
+  queryKey: computed(() => ["anomalies", dataUserId.value]),
+  queryFn: () => getAnomalies(dataUserId.value, { devices: devices.value ?? [] }),
   enabled: computed(() => Boolean(user.value) && devices.value !== undefined),
 });
 

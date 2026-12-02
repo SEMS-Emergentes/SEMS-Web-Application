@@ -29,7 +29,7 @@ import { usePlanTier } from "@/composables/usePlan";
 import { hasTier } from "@/lib/plan";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, canManage } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 const tier = usePlanTier();
 
@@ -42,8 +42,8 @@ const enabled = computed(() => Boolean(user.value) && allowed.value);
 // Los equipos se piden una vez: las anomalias y el ranking solo los usan para
 // poner nombre donde el backend manda un identificador.
 const { data: devices } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
   enabled,
 });
 
@@ -53,20 +53,20 @@ const conEquipos = computed(() =>
 const listoConEquipos = computed(() => enabled.value && conEquipos.value !== null);
 
 const { data: recs, isLoading: loadingRecs, isError: errorRecs } = useQuery({
-  queryKey: computed(() => ["recommendations", user.value?.id]),
-  queryFn: () => getRecommendations(user.value.id),
+  queryKey: computed(() => ["recommendations", dataUserId.value]),
+  queryFn: () => getRecommendations(dataUserId.value),
   enabled,
 });
 
 const { data: anomalies, isLoading: loadingAnomalies, isError: errorAnomalies } = useQuery({
-  queryKey: computed(() => ["anomalies", user.value?.id]),
-  queryFn: () => getAnomalies(user.value.id, conEquipos.value),
+  queryKey: computed(() => ["anomalies", dataUserId.value]),
+  queryFn: () => getAnomalies(dataUserId.value, conEquipos.value),
   enabled: listoConEquipos,
 });
 
 const { data: prediction } = useQuery({
-  queryKey: computed(() => ["billPrediction", user.value?.id]),
-  queryFn: () => getBillPrediction(user.value.id),
+  queryKey: computed(() => ["billPrediction", dataUserId.value]),
+  queryFn: () => getBillPrediction(dataUserId.value),
   enabled,
 });
 
@@ -74,8 +74,8 @@ const { data: prediction } = useQuery({
 // Resumen y el PDF de Reportes. Antes esta pantalla decia que no se podia
 // proyectar mientras el PDF, con los mismos datos, daba un monto.
 const { data: rawReadings } = useQuery({
-  queryKey: computed(() => ["readings-raw", user.value?.id]),
-  queryFn: () => getReadingsRaw(user.value.id),
+  queryKey: computed(() => ["readings-raw", dataUserId.value]),
+  queryFn: () => getReadingsRaw(dataUserId.value),
   enabled,
 });
 
@@ -86,8 +86,8 @@ const datosBase = computed(() =>
 );
 
 const { data: consumption } = useQuery({
-  queryKey: computed(() => ["consumption", user.value?.id]),
-  queryFn: () => getDeviceConsumption(user.value.id, datosBase.value),
+  queryKey: computed(() => ["consumption", dataUserId.value]),
+  queryFn: () => getDeviceConsumption(dataUserId.value, datosBase.value),
   enabled: computed(() => enabled.value && datosBase.value !== null),
 });
 
@@ -98,8 +98,8 @@ const estimacionLocal = computed(() => summarize({
 }).projectedCost);
 
 const { data: rankings, isLoading: loadingRankings, isError: errorRankings } = useQuery({
-  queryKey: computed(() => ["rankings", user.value?.id]),
-  queryFn: () => getRankings(user.value.id, conEquipos.value),
+  queryKey: computed(() => ["rankings", dataUserId.value]),
+  queryFn: () => getRankings(dataUserId.value, conEquipos.value),
   enabled: listoConEquipos,
 });
 
@@ -252,7 +252,7 @@ function isApplying(id) {
                       <Check class="h-3.5 w-3.5" /> {{ t("Aplicada", "Applied") }}
                     </span>
                     <UiButton
-                      v-else
+                      v-else-if="canManage"
                       variant="outline"
                       class="!py-1.5 !text-xs"
                       :disabled="apply.isPending.value"
@@ -274,7 +274,7 @@ function isApplying(id) {
         <!-- Comparacion entre locales -->
         <SiteComparisonCard
           v-if="user"
-          :user-id="user.id"
+          :user-id="dataUserId"
           class="lg:col-span-2"
         />
 

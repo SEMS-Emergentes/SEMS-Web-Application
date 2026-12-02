@@ -16,7 +16,11 @@ import { useLangStore } from "@/stores/lang";
 // Avisos por equipos que dejaron de reportar. A diferencia del resto de
 // alertas, esta no la dispara un dato que llega sino uno que falta, asi que el
 // backend la revisa cada pocos minutos.
-const props = defineProps({ userId: { type: String, required: true } });
+const props = defineProps({
+  userId: { type: String, required: true },
+  // Quien solo consulta ve las reglas pero no las crea: el backend se lo niega.
+  readonly: { type: Boolean, default: false },
+});
 
 const { t } = useLangStore();
 const qc = useQueryClient();
@@ -146,7 +150,7 @@ function onSubmit() {
          de Alertas, y compartiendo fila con los minutos y el boton el selector
          quedaba en unos 45 px, sin que se leyera ningun nombre. -->
     <form
-      v-else
+      v-else-if="!readonly"
       class="mt-4 grid grid-cols-[1fr_auto] items-end gap-3"
       @submit.prevent="onSubmit"
     >

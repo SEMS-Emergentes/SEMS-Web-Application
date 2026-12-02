@@ -32,7 +32,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useLangStore } from "@/stores/lang";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, canManage } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 // El aviso de demanda es del plan Business (DEMAND_ALERTS), como la analitica y
 // los reportes; antes se podia usar sin plan y no se veia por que pagar.
@@ -49,8 +49,8 @@ const enabled = computed(() => Boolean(user.value));
 // Los equipos se piden una vez y se pasan a las alertas y a los umbrales, que
 // solo los usan para poner nombre. Antes cada uno los pedia por su cuenta.
 const { data: devices } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
   enabled,
 });
 
@@ -60,18 +60,19 @@ const conEquipos = computed(() =>
 const listoConEquipos = computed(() => Boolean(user.value) && conEquipos.value !== null);
 
 const { data: alerts, isLoading: loadingAlerts, isError: errorAlerts } = useQuery({
-  queryKey: computed(() => ["alerts", user.value?.id]),
-  queryFn: () => getAlerts(user.value.id, conEquipos.value),
+  queryKey: computed(() => ["alerts", dataUserId.value]),
+  queryFn: () => getAlerts(dataUserId.value, conEquipos.value),
   enabled: listoConEquipos,
 });
 
 const { data: thresholds, isLoading: loadingThresholds, isError: errorThresholds } = useQuery({
-  queryKey: computed(() => ["thresholds", user.value?.id]),
-  queryFn: () => getThresholds(user.value.id, conEquipos.value),
+  queryKey: computed(() => ["thresholds", dataUserId.value]),
+  queryFn: () => getThresholds(dataUserId.value, conEquipos.value),
   enabled: listoConEquipos,
 });
 
 const { data: prefs, isLoading: loadingPrefs, isError: errorPrefs } = useQuery({
+  // Las preferencias de aviso son de cada persona, no de la organizacion.
   queryKey: computed(() => ["preferences", user.value?.id]),
   queryFn: () => getNotificationPreferences(user.value.id),
   enabled,
@@ -219,7 +220,7 @@ function enCurso(id, status) {
                 </span>
                 <div class="flex items-center gap-1">
                   <UiButton
-                    v-if="a.status === 'ACTIVE'"
+                    v-if="canManage && a.status === 'ACTIVE'"
                     variant="ghost"
                     class="!py-1 !text-xs"
                     :disabled="cambiarEstado.isPending.value"
@@ -236,7 +237,7 @@ function enCurso(id, status) {
                     {{ t("Marcar como vista", "Mark as seen") }}
                   </UiButton>
                   <UiButton
-                    v-if="a.status !== 'RESOLVED'"
+                    v-if="canManage && a.status !== 'RESOLVED'"
                     variant="ghost"
                     class="!py-1 !text-xs"
                     :disabled="cambiarEstado.isPending.value"
@@ -265,7 +266,8 @@ function enCurso(id, status) {
              caro del recibo, no el que mas alertas produce. -->
         <DemandRulesCard
           v-if="user && conAvisoDeDemanda"
-          :user-id="user.id"
+          :user-id="dataUserId"
+          :readonly="!canManage"
         />
         <UpgradeGate
           v-else-if="user"
@@ -283,7 +285,8 @@ function enCurso(id, status) {
              umbrales porque un equipo que no mide deja ciegos a esos umbrales. -->
         <InactivityRulesCard
           v-if="user"
-          :user-id="user.id"
+          :user-id="dataUserId"
+          :readonly="!canManage"
         />
 
         <!-- Umbrales -->
@@ -292,6 +295,7 @@ function enCurso(id, status) {
             {{ t("Umbrales", "Thresholds") }}
             <template #action>
               <button
+                v-if="canManage"
                 type="button"
                 class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
                 @click="thresholdOpen = true"
@@ -372,7 +376,7 @@ function enCurso(id, status) {
 
     <ThresholdModal
       v-if="thresholdOpen && user"
-      :user-id="user.id"
+      :user-id="dataUserId"
       :devices="deviceOptions"
       :loading="addThreshold.isPending.value"
       @close="thresholdOpen = false"

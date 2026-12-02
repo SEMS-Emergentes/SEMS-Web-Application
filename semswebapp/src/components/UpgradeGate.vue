@@ -2,7 +2,9 @@
 import { computed } from "vue";
 import { Lock, Sparkles } from "lucide-vue-next";
 import UiCard from "./ui/UiCard.vue";
+import { storeToRefs } from "pinia";
 import { useLangStore } from "@/stores/lang";
+import { useAuthStore } from "@/stores/auth";
 import { TIER_LABEL } from "@/lib/plan";
 
 // Bloque que se muestra cuando una funcionalidad requiere un plan superior.
@@ -16,6 +18,7 @@ const props = defineProps({
 });
 
 const { t } = useLangStore();
+const { isOwner } = storeToRefs(useAuthStore());
 
 const label = computed(() => TIER_LABEL[props.required] ?? props.required);
 const cta = computed(() => t(`Mejorar al plan ${label.value}`, `Upgrade to ${label.value}`));
@@ -35,11 +38,19 @@ const cta = computed(() => t(`Mejorar al plan ${label.value}`, `Upgrade to ${lab
       {{ description }}
     </p>
     <RouterLink
+      v-if="isOwner"
       to="/subscription"
       class="mt-2 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
     >
       <Sparkles class="h-4 w-4" />
       {{ cta }}
     </RouterLink>
+    <!-- El plan lo paga el titular: un miembro no puede contratarlo. -->
+    <p
+      v-else
+      class="mt-2 text-sm font-semibold text-slate-600 dark:text-slate-300"
+    >
+      {{ t("Pídele al titular de tu organización que lo active.", "Ask your organization's owner to enable it.") }}
+    </p>
   </UiCard>
 </template>

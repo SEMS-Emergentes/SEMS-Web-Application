@@ -26,7 +26,11 @@ import { useLangStore } from "@/stores/lang";
  * Por eso la regla avisa *antes* de llegar al tope, con un margen que el usuario
  * elige: avisar despues no sirve, porque el pico ya quedo registrado.
  */
-const props = defineProps({ userId: { type: String, required: true } });
+const props = defineProps({
+  userId: { type: String, required: true },
+  // Quien solo consulta ve las reglas pero no las crea: el backend se lo niega.
+  readonly: { type: Boolean, default: false },
+});
 
 const { t } = useLangStore();
 const qc = useQueryClient();
@@ -203,6 +207,7 @@ function onEvaluar() {
 
       <!-- Alta de una regla nueva -->
       <form
+        v-if="!readonly"
         class="mt-5 space-y-3 border-t border-slate-100 pt-4 dark:border-navy-800"
         @submit.prevent="onCrear"
       >
@@ -246,7 +251,10 @@ function onEvaluar() {
       </form>
 
       <!-- Comprobar la regla con una demanda concreta -->
-      <div class="mt-5 border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div
+        v-if="!readonly"
+        class="mt-5 border-t border-slate-100 pt-4 dark:border-navy-800"
+      >
         <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
           {{ t("Comprobar con una demanda", "Check against a demand") }}
         </p>

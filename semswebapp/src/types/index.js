@@ -33,6 +33,14 @@
  */
 
 /**
+ * @typedef {object} Membership
+ * @property {Organization} organization
+ * @property {MembershipRole} role
+ * @property {string|null} siteId       local al que se limita un SUPERVISOR
+ * @property {string} ownerUserId       titular de los datos de la organizacion
+ */
+
+/**
  * @typedef {object} Site
  * @property {string} siteId
  * @property {string} organizationId
