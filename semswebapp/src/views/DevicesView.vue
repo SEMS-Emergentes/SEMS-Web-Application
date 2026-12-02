@@ -18,7 +18,7 @@ import { usePlanTier, usePlanDeviceLimit } from "@/composables/usePlan";
 import { TIER_LABEL } from "@/lib/plan";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, canManage, isOwner } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 const tier = usePlanTier();
 const limit = usePlanDeviceLimit();
@@ -27,15 +27,15 @@ const addOpen = ref(false);
 const editing = ref(null);
 
 const { data: devices, isLoading, isError } = useQuery({
-  queryKey: computed(() => ["devices", user.value?.id]),
-  queryFn: () => listDevices(user.value?.id),
+  queryKey: computed(() => ["devices", dataUserId.value]),
+  queryFn: () => listDevices(dataUserId.value),
 });
 
 // El alta de dispositivo necesita el local al que pertenece, asi que la lista
 // se carga aqui y se pasa al formulario. Las zonas solo del local elegido.
 const { data: org } = useQuery({
-  queryKey: computed(() => ["organization", user.value?.id]),
-  queryFn: () => getMyOrganization(user.value?.id),
+  queryKey: computed(() => ["organization", dataUserId.value]),
+  queryFn: () => getMyOrganization(dataUserId.value),
   enabled: computed(() => Boolean(user.value)),
 });
 
@@ -179,6 +179,7 @@ function onSubmit({ payload, extras }) {
         </p>
       </div>
       <UiButton
+        v-if="canManage"
         :disabled="atLimit"
         @click="addOpen = true"
       >
@@ -196,13 +197,15 @@ function onSubmit({ payload, extras }) {
           `Your sites reached the ${tierLabel} plan limit of ${limit} devices per site.`
         )
       }}
-      <RouterLink
-        to="/subscription"
-        class="font-semibold underline"
-      >
-        {{ t("Mejora tu plan", "Upgrade your plan") }}
-      </RouterLink>
-      {{ t(" para vincular más.", " to link more.") }}
+      <template v-if="isOwner">
+        <RouterLink
+          to="/subscription"
+          class="font-semibold underline"
+        >
+          {{ t("Mejora tu plan", "Upgrade your plan") }}
+        </RouterLink>
+        {{ t(" para vincular más.", " to link more.") }}
+      </template>
     </div>
 
     <UiLoading v-if="isLoading" />
@@ -213,8 +216,12 @@ function onSubmit({ payload, extras }) {
     >
       {{
         t(
-          'Aún no tienes dispositivos registrados. Agrega el primero con el botón "Agregar".',
-          'You have no devices yet. Add your first one with the "Add" button.'
+          canManage
+            ? 'Aún no tienes dispositivos registrados. Agrega el primero con el botón "Agregar".'
+            : "Tu organización aún no registra dispositivos.",
+          canManage
+            ? 'You have no devices yet. Add your first one with the "Add" button.'
+            : "Your organization has not registered any devices yet."
         )
       }}
     </UiCard>
@@ -226,6 +233,7 @@ function onSubmit({ payload, extras }) {
         v-for="d in devices"
         :key="d.deviceId"
         :device="d"
+        :readonly="!canManage"
         :deleting="remove.isPending.value && remove.variables.value === d.deviceId"
         @edit="editing = d"
         @delete="remove.mutate(d.deviceId)"
@@ -235,7 +243,7 @@ function onSubmit({ payload, extras }) {
     <DeviceModal
       v-if="modalOpen"
       :key="editing?.deviceId ?? 'new'"
-      :user-id="user?.id ?? ''"
+      :user-id="dataUserId ?? ''"
       :device="editing"
       :loading="saving"
       :sites="editing ? (sites ?? []) : sitiosConCupo"

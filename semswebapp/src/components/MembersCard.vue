@@ -18,6 +18,8 @@ import { useLangStore } from "@/stores/lang";
 const props = defineProps({
   organizationId: { type: String, required: true },
   sites: { type: Array, default: () => [] },
+  // Solo un ORG_ADMIN da y quita accesos; el resto ve quien tiene acceso.
+  readonly: { type: Boolean, default: false },
 });
 
 const qc = useQueryClient();
@@ -119,7 +121,7 @@ function confirmarQuitar(m) {
         {{ t("Quién tiene acceso", "Who has access") }}
       </UiCardTitle>
       <UiButton
-        v-if="!abierto"
+        v-if="!readonly && !abierto"
         variant="outline"
         @click="abierto = true"
       >
@@ -152,6 +154,7 @@ function confirmarQuitar(m) {
           </p>
         </div>
         <UiButton
+          v-if="!readonly"
           variant="ghost"
           :title="t('Quitar acceso', 'Remove access')"
           :disabled="quitar.isPending.value"
@@ -169,7 +172,7 @@ function confirmarQuitar(m) {
     </p>
 
     <form
-      v-if="abierto"
+      v-if="!readonly && abierto"
       class="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-navy-800"
       @submit.prevent="dar.mutate()"
     >

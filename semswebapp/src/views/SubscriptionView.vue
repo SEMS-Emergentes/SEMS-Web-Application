@@ -25,7 +25,7 @@ import { planFeatureLabel } from "@/lib/planFeatures";
 import { tierFromName, TIER_LABEL } from "@/lib/plan";
 
 const qc = useQueryClient();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId } = storeToRefs(useAuthStore());
 const { t } = useLangStore();
 
 // Plan que el visitante eligio en la Landing Page (?plan=business). Se destaca
@@ -55,8 +55,8 @@ const pagando = ref(null);
 const enabled = computed(() => Boolean(user.value));
 
 const { data: sub, isLoading: loadingSub } = useQuery({
-  queryKey: computed(() => ["subscription", user.value?.id]),
-  queryFn: () => getMySubscription(user.value.id),
+  queryKey: computed(() => ["subscription", dataUserId.value]),
+  queryFn: () => getMySubscription(dataUserId.value),
   enabled,
 });
 
@@ -152,7 +152,7 @@ function onPagado(plan) {
 const cancel = useMutation({
   mutationFn: () => cancelSubscription(sub.value.id),
   onSuccess: () => {
-    qc.setQueriesData({ queryKey: ["subscription", user.value?.id] }, (old) =>
+    qc.setQueriesData({ queryKey: ["subscription", dataUserId.value] }, (old) =>
       old ? { ...old, status: "CANCELED" } : old
     );
   },

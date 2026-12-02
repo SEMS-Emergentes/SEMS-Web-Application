@@ -17,7 +17,7 @@ defineProps({ open: { type: Boolean, default: false } });
 defineEmits(["close"]);
 
 const { t } = useLangStore();
-const { user } = storeToRefs(useAuthStore());
+const { user, dataUserId, isOwner } = storeToRefs(useAuthStore());
 const tier = usePlanTier();
 
 // `min` marca las secciones que piden un plan superior. No se ocultan: se
@@ -32,14 +32,16 @@ const nav = computed(() => [
   { to: "/analytics", label: t("Analítica", "Analytics"), icon: LineChart, min: "business" },
   { to: "/alerts", label: t("Alertas", "Alerts"), icon: Bell },
   { to: "/reports", label: t("Reportes", "Reports"), icon: FileText, min: "business" },
-  { to: "/subscription", label: t("Suscripción", "Subscription"), icon: CreditCard },
+  { to: "/subscription", label: t("Suscripción", "Subscription"), icon: CreditCard, soloTitular: true },
   { to: "/sites", label: t("Locales", "Sites"), icon: Building2 },
-]);
+// El plan lo contrata y lo paga el titular; un miembro invitado no tiene nada
+// que hacer en esa pagina.
+].filter((item) => !item.soloTitular || isOwner.value));
 
 // Comparte clave de cache con la pagina de Suscripcion: no genera peticion extra.
 const { data: subscription } = useQuery({
-  queryKey: computed(() => ["subscription", user.value?.id]),
-  queryFn: () => getMySubscription(user.value.id),
+  queryKey: computed(() => ["subscription", dataUserId.value]),
+  queryFn: () => getMySubscription(dataUserId.value),
   enabled: computed(() => Boolean(user.value)),
 });
 
@@ -156,6 +158,7 @@ const isPaid = computed(() =>
 
     <!-- Tarjeta de plan, anclada abajo -->
     <RouterLink
+      v-if="isOwner"
       to="/subscription"
       class="absolute inset-x-3 bottom-4 block rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 p-4 text-white transition-opacity hover:opacity-95"
       @click="$emit('close')"
@@ -177,5 +180,17 @@ const isPaid = computed(() =>
         </p>
       </template>
     </RouterLink>
+    <!-- Un miembro ve el plan que rige en su organizacion, sin enlace a pagar. -->
+    <div
+      v-else
+      class="absolute inset-x-3 bottom-4 block rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 p-4 text-white"
+    >
+      <p class="text-sm font-bold">
+        {{ t("Plan", "Plan") }} {{ isPaid ? planName : "Starter" }}
+      </p>
+      <p class="mt-1 text-xs text-blue-100/90">
+        {{ t("Lo administra el titular de tu organización.", "Managed by your organization's owner.") }}
+      </p>
+    </div>
   </aside>
 </template>

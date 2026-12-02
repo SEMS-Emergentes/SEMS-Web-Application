@@ -20,7 +20,11 @@ import {
 import { getMyOrganization, listSites, listZones } from "@/services/organizations.service";
 import { useLangStore } from "@/stores/lang";
 
-const props = defineProps({ userId: { type: String, required: true } });
+const props = defineProps({
+  userId: { type: String, required: true },
+  // Un OPERATOR ve los medidores pero no los vincula, traslada ni desvincula.
+  readonly: { type: Boolean, default: false },
+});
 
 const { t } = useLangStore();
 const qc = useQueryClient();
@@ -291,7 +295,7 @@ function confirmUnlink(meterId) {
         <div class="flex shrink-0 flex-wrap items-center gap-2">
           <!-- Traslado de zona: solo entre zonas del local del medidor. -->
           <select
-            v-if="m.siteId && m.siteId === siteId"
+            v-if="!readonly && m.siteId && m.siteId === siteId"
             :value="m.zoneId ?? ''"
             :disabled="mover.isPending.value"
             :title="t('Trasladar a otra zona', 'Move to another zone')"
@@ -314,6 +318,7 @@ function confirmUnlink(meterId) {
             {{ estadoDe(m).texto }}
           </UiBadge>
           <button
+            v-if="!readonly"
             type="button"
             :title="m.credentialIssuedAt
               ? t('Rotar la clave de envío', 'Rotate the sending key')
@@ -324,6 +329,7 @@ function confirmUnlink(meterId) {
             <KeyRound class="h-4 w-4" />
           </button>
           <button
+            v-if="!readonly"
             type="button"
             :disabled="unlink.isPending.value"
             :title="t('Desvincular', 'Unlink')"
@@ -394,6 +400,7 @@ function confirmUnlink(meterId) {
     </div>
 
     <form
+      v-if="!readonly"
       class="mt-2 flex flex-col gap-2 sm:flex-row"
       @submit.prevent="onLink"
     >

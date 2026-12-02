@@ -1,4 +1,5 @@
 import { api, DEMO_MODE, delay } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth";
 import { demoOrganization, demoSites, demoZones, demoMembers } from "@/lib/demo";
 
 // Modulo de organizaciones del backend. Las rutas no comparten un prefijo
@@ -62,13 +63,34 @@ function mapZone(z) {
  * @returns {Promise<import("../types").Organization | null>}
  */
 export async function getMyOrganization(userId) {
+  const vinculo = await getMyMembership(userId);
+  return vinculo?.organization ?? null;
+}
+
+/**
+ * La organizacion del usuario junto con su papel en ella y el titular de los
+ * datos. Un miembro invitado consulta medidores, lecturas y equipos con el id
+ * del titular, que es a nombre de quien estan guardados.
+ *
+ * @returns {Promise<import("../types").Membership | null>}
+ */
+export async function getMyMembership(userId) {
   if (DEMO_MODE) {
     await delay();
-    return demoOrganization;
+    return { organization: demoOrganization, role: "ORG_ADMIN", siteId: null, ownerUserId: userId };
   }
-  const { data } = await api.get(`${BASE}/users/${userId}/organizations`);
+  // Siempre con el id de la cuenta propia: los componentes reciben el id del
+  // titular para los datos, y con ese id un miembro recibiria un 403 aqui.
+  const propio = useAuthStore().user?.id ?? userId;
+  const { data } = await api.get(`${BASE}/users/${propio}/organizations`);
   const first = (data ?? [])[0];
-  return first?.organization ? mapOrganization(first.organization) : null;
+  if (!first?.organization) return null;
+  return {
+    organization: mapOrganization(first.organization),
+    role: first.role,
+    siteId: first.site_id ?? null,
+    ownerUserId: first.owner_user_id ?? propio,
+  };
 }
 
 export async function createOrganization({ legalName, tradeName, taxId, businessType, ownerUserId }) {
