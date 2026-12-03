@@ -190,19 +190,20 @@ function profileLabel(p) {
         </UiField>
       </div>
 
+      <!-- Opcionales, como en el backend y la app movil: quien registra unos
+           fluorescentes o una vitrina vieja rara vez sabe la marca, y el
+           formulario no lo dejaba guardar. -->
       <div class="grid grid-cols-2 gap-3">
-        <UiField :label="t('Marca', 'Brand')">
+        <UiField :label="t('Marca (opcional)', 'Brand (optional)')">
           <input
             v-model="form.brand"
-            required
             placeholder="Ej: LG"
             class="input-field"
           >
         </UiField>
-        <UiField :label="t('Modelo', 'Model')">
+        <UiField :label="t('Modelo (opcional)', 'Model (optional)')">
           <input
             v-model="form.model"
-            required
             placeholder="Ej: Dual Inverter"
             class="input-field"
           >

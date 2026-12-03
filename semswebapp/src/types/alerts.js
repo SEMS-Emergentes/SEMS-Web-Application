@@ -25,6 +25,7 @@
  * @typedef {object} Threshold
  * @property {string} id
  * @property {string} deviceName
+ * @property {string} name  nombre que le puso la persona
  * @property {number} maxKwhPerDay
  * @property {boolean} enabled
  */

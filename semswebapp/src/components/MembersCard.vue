@@ -10,7 +10,9 @@ import UiField from "./ui/UiField.vue";
 import UiLoading from "./ui/UiLoading.vue";
 import UiErrorState from "./ui/UiErrorState.vue";
 import { listMembers, grantMembership, revokeMembership } from "@/services/organizations.service";
+import { storeToRefs } from "pinia";
 import { useLangStore } from "@/stores/lang";
+import { useAuthStore } from "@/stores/auth";
 
 // Quien tiene acceso a la organizacion. Es lo que permite a un responsable de
 // cadena delegar la operacion diaria en el personal de cada sede sin darle las
@@ -24,6 +26,7 @@ const props = defineProps({
 
 const qc = useQueryClient();
 const { t } = useLangStore();
+const { user } = storeToRefs(useAuthStore());
 
 // El alcance lo decide el rol, y el dominio lo valida: un administrador manda
 // en toda la cadena y no puede atarse a un local; un supervisor sin local no
@@ -149,12 +152,21 @@ function confirmarQuitar(m) {
           </p>
           <p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <UiBadge>{{ roleLabel(m.role) }}</UiBadge>
+            <UiBadge
+              v-if="m.userId === user?.id"
+              color="blue"
+            >
+              {{ t("Tú", "You") }}
+            </UiBadge>
             <span v-if="m.siteId">{{ siteName(m.siteId) }}</span>
             <span v-else>{{ t("toda la organización", "whole organization") }}</span>
           </p>
         </div>
+        <!-- Sin papelera en la fila propia: la duena veia una junto a su correo,
+             la pulsaba y el backend la rechazaba por ser la unica
+             administradora. -->
         <UiButton
-          v-if="!readonly"
+          v-if="!readonly && m.userId !== user?.id"
           variant="ghost"
           :title="t('Quitar acceso', 'Remove access')"
           :disabled="quitar.isPending.value"
