@@ -328,9 +328,12 @@ function enCurso(id, status) {
               </span>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium text-slate-900 dark:text-white">
-                  {{ th.deviceName }}
+                  {{ th.name || th.deviceName || t("Umbral", "Threshold") }}
                 </p>
-                <p class="text-xs text-slate-400">
+                <p class="truncate text-xs text-slate-400">
+                  <template v-if="th.name && th.deviceName">
+                    {{ th.deviceName }} ·
+                  </template>
                   {{ t("Máx.", "Max") }} {{ fmtKwh(th.maxKwhPerDay) }}/{{ t("día", "day") }}
                 </p>
               </div>

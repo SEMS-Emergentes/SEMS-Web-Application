@@ -87,7 +87,7 @@ const profile = computed(() => profileById(extras.value.profileId));
       <div class="flex items-center justify-between gap-2">
         <span class="text-slate-500 dark:text-slate-400">{{ t("Marca / Modelo", "Brand / Model") }}</span>
         <span class="truncate font-medium text-slate-900 dark:text-white">
-          {{ device.brand }} {{ device.model }}
+          {{ [device.brand, device.model].filter(Boolean).join(" ") || "—" }}
         </span>
       </div>
       <div class="flex items-center justify-between gap-2">
