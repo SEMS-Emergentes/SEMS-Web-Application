@@ -62,13 +62,23 @@ async function onSave() {
   }
 }
 
-const roleLabel = computed(
-  () =>
-    ({
+// Toda cuenta nueva es STAFF en IAM, así que ese rol no distingue a la dueña de su
+// operador; lo que la persona reconoce es su papel en la organización.
+const { membership } = storeToRefs(authStore);
+const roleLabel = computed(() => {
+  const enOrganizacion = {
+    ORG_ADMIN: t("Administrador", "Administrator"),
+    SUPERVISOR: t("Supervisor", "Supervisor"),
+    OPERATOR: t("Operario", "Operator"),
+  }[membership.value?.role];
+  if (enOrganizacion) return enOrganizacion;
+  return (
+    {
       ADMIN: t("Administrador", "Administrator"),
       STAFF: t("Personal del establecimiento", "Establishment staff"),
-    }[user.value?.role ?? "STAFF"] ?? user.value?.role)
-);
+    }[user.value?.role ?? "STAFF"] ?? user.value?.role
+  );
+});
 
 const segments = computed(() => [
   {
