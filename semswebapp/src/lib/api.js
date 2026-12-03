@@ -88,7 +88,12 @@ api.interceptors.response.use(
       !peticion.url?.includes("/api/v1/auth/");
 
     if (!esRenovable) {
-      if (error?.response?.status === 401) cerrarSesionLocal();
+      // Un 401 de /auth/ no es una sesion vencida: es una contrasena o un
+      // enlace de recuperacion que no valen. Antes se trataba igual y quien
+      // abria un enlace caducado acababa en el login sin saber por que, en vez
+      // de ver "el enlace es invalido o expiro".
+      const deAutenticacion = peticion?.url?.includes("/api/v1/auth/");
+      if (error?.response?.status === 401 && !deAutenticacion) cerrarSesionLocal();
       return Promise.reject(error);
     }
 

@@ -119,7 +119,11 @@ export async function getThresholds(userId, cargado = {}) {
     const id = str(t.device_id);
     return {
       id: str(t.threshold_id),
-      deviceName: nameById.get(id) || str(t.threshold_name) || (id ? `Dispositivo ${id.slice(0, 6)}` : "Umbral"),
+      // El nombre que la persona le puso ("Congeladora alta") es lo que busca
+      // en la lista; antes solo se veia el del equipo y dos umbrales del mismo
+      // equipo eran indistinguibles.
+      name: str(t.threshold_name),
+      deviceName: nameById.get(id) || (id ? `Dispositivo ${id.slice(0, 6)}` : ""),
       maxKwhPerDay: t.threshold_value ?? 0,
       enabled: Boolean(t.active),
     };
